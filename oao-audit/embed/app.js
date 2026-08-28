@@ -1321,7 +1321,7 @@
     await refreshProjectList();
     void refreshAiHealth();
     void refreshKbStatus();
-    setStatus("OAO 审计 — IndexedDB 档案 + AnythingLLM 项目知识库");
+    setStatus("模拟审计 — IndexedDB 档案 + AnythingLLM 项目知识库");
   }
 
   async function refreshAiHealth() {

@@ -327,6 +327,11 @@ body {
   .topbar {
     padding-inline: var(--oao-space-3);
   }
+
+  .oao-v2-menu-btn {
+    min-width: var(--oao-btn-height-sm);
+    min-height: var(--oao-btn-height-sm);
+  }
 }
 
 @media (max-width: 768px) {

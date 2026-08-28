@@ -213,38 +213,8 @@ function Wait-AnythingLLMReady {
 
 function Ensure-AnythingLLM {
     Write-Host ''
-    Write-Host ' [2/4] AnythingLLM 桌面版' -ForegroundColor Cyan
-    $port = Get-AnythingLLMReadyPort
-    if ($port) {
-        Write-Host "  (正常) 已运行 :$port" -ForegroundColor Green
-        return $true
-    }
-
-    $running = @(Get-Process -Name 'AnythingLLM' -ErrorAction SilentlyContinue)
-    if ($running.Count -gt 0) {
-        Write-Host '  (等待) 进程已在，探测 API…' -ForegroundColor DarkGray
-        if (Wait-AnythingLLMReady -Seconds 12) { return $true }
-        Write-Host '  (提示) 桌面版已打开但 :3001/:3002 未响应，跳过重复启动' -ForegroundColor Yellow
-        return $false
-    }
-
-    if (Test-OaoAiGateway) {
-        Write-Host '  (整理) 释放 :3001 上的本地网关，供桌面版使用' -ForegroundColor Yellow
-        Stop-OaoAiGatewayProcess | Out-Null
-    }
-
-    $exe = Find-AnythingLLMExe
-    if (-not $exe) {
-        Write-Host '  (提示) 未找到 AnythingLLM，请先安装桌面版' -ForegroundColor Yellow
-        return $false
-    }
-
-    Write-Host '  (启动) 打开桌面版…' -ForegroundColor Yellow
-    Start-Process -FilePath $exe
-    if (Wait-AnythingLLMReady -Seconds 20) { return $true }
-
-    Write-Host '  (提示) API 尚未就绪；工作区请用 oaoeth / Query。Tunnel 照常启动。' -ForegroundColor Yellow
-    return $false
+    Write-Host ' [2/4] AnythingLLM 桌面版 (:3001)' -ForegroundColor Cyan
+    return Restore-AnythingLLMOnPreferredPort
 }
 
 function Ensure-TunnelToken {

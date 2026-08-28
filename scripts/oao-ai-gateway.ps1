@@ -15,8 +15,9 @@ $ErrorActionPreference = 'Continue'
 
 $Root = Split-Path $PSScriptRoot -Parent
 $GatewayJs = Join-Path $PSScriptRoot 'oao-ai-gateway.js'
-$GatewayPort = 3001
-$AnythingLLMPort = 3002
+$GatewayPort = 18771
+$AnythingLLMPort = 3001
+$AnythingLLMFallbackPort = 3002
 
 function Find-AnythingLLMStorageEnv {
     $candidates = @(
@@ -60,8 +61,17 @@ function Test-AnythingLLMOnPort {
 }
 
 function Get-AnythingLLMReadyPort {
-    foreach ($port in @($GatewayPort, $AnythingLLMPort)) {
+    foreach ($port in @($AnythingLLMPort, $AnythingLLMFallbackPort)) {
         if (Test-AnythingLLMOnPort -Port $port -TimeoutSec 1) { return $port }
+    }
+    foreach ($line in @(netstat -ano 2>$null | Select-String 'LISTENING')) {
+        if ($line.Line -match '127\.0\.0\.1:(\d+)') {
+            $n = [int]$Matches[1]
+            if ($n -lt 3000 -or $n -in @(8080, 8888, 8777, 8779, 11434, $GatewayPort, $AnythingLLMPort, $AnythingLLMFallbackPort)) {
+                continue
+            }
+            if (Test-AnythingLLMOnPort -Port $n -TimeoutSec 1) { return $n }
+        }
     }
     return 0
 }
@@ -120,19 +130,76 @@ function Stop-AnythingLLMProcesses {
     if ($procs.Count -gt 0) { Start-Sleep -Seconds 3 }
 }
 
-function Migrate-AnythingLLMPort {
-    # AnythingLLM 桌面版会占用 3001，且忽略 .env 里的 SERVER_PORT=3002。
-    # 不要根据 .env 误报 3002，更不要每次启动都杀进程。
-    if (Test-AnythingLLMOnPort -Port $GatewayPort) {
+function Test-GatewayOccupyingAnythingLLMPort {
+    return Test-HttpJsonService -Uri 'http://127.0.0.1:3001/health' -MustMatch 'oao-ai-gateway' -TimeoutSec 1
+}
+
+function Restore-AnythingLLMOnPreferredPort {
+    if (Test-AnythingLLMOnPort -Port $AnythingLLMPort -TimeoutSec 1) {
         Write-Host '  (正常) AnythingLLM 桌面版运行在 :3001' -ForegroundColor Green
-        return $false
-    }
-    if (Test-AnythingLLMOnPort -Port $AnythingLLMPort) {
-        Write-Host '  (正常) AnythingLLM 运行在 :3002' -ForegroundColor Green
         return $true
     }
-    Write-Host '  (提示) 未检测到 AnythingLLM API，请打开桌面版' -ForegroundColor Yellow
+
+    if (Test-GatewayOccupyingAnythingLLMPort) {
+        Write-Host '  (整理) :3001 被 OAO 网关占用，正在释放给 AnythingLLM 桌面版' -ForegroundColor Yellow
+        Stop-OaoAiGatewayProcess | Out-Null
+        Start-Sleep -Milliseconds 800
+    }
+
+    if (Test-AnythingLLMOnPort -Port $AnythingLLMPort -TimeoutSec 2) {
+        Write-Host '  (正常) AnythingLLM 桌面版运行在 :3001' -ForegroundColor Green
+        return $true
+    }
+
+    $randomPort = Get-AnythingLLMReadyPort
+    $running = @(Get-Process -Name 'AnythingLLM' -ErrorAction SilentlyContinue)
+    $exe = $null
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs\AnythingLLM\AnythingLLM.exe'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\anythingllm-desktop\AnythingLLM.exe'),
+        (Join-Path ${env:ProgramFiles} 'AnythingLLM\AnythingLLM.exe'),
+        (Join-Path ${env:ProgramFiles(x86)} 'AnythingLLM\AnythingLLM.exe')
+    )
+    foreach ($p in $candidates) {
+        if (Test-Path $p) { $exe = $p; break }
+    }
+
+    if ($running.Count -gt 0 -or $randomPort) {
+        Write-Host '  (整理) AnythingLLM 不在 :3001（桌面版被挤到随机端口），正在重启桌面版' -ForegroundColor Yellow
+        foreach ($p in $running) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+        }
+        Start-Sleep -Seconds 2
+    }
+
+    if (-not $exe) {
+        Write-Host '  (提示) 未找到 AnythingLLM 桌面版，请先安装并打开' -ForegroundColor Yellow
+        return $false
+    }
+
+    Write-Host '  (启动) 打开 AnythingLLM 桌面版，等待 :3001…' -ForegroundColor Yellow
+    Start-Process -FilePath $exe
+    for ($i = 1; $i -le 40; $i++) {
+        Start-Sleep -Milliseconds 500
+        if (Test-AnythingLLMOnPort -Port $AnythingLLMPort -TimeoutSec 1) {
+            Write-Host '  (正常) AnythingLLM 已就绪 :3001' -ForegroundColor Green
+            return $true
+        }
+        if ($i -eq 1 -or ($i % 8 -eq 0)) {
+            Write-Host '  (等待) 桌面版启动中…' -ForegroundColor DarkGray
+        }
+    }
+    $later = Get-AnythingLLMReadyPort
+    if ($later) {
+        Write-Host "  (警告) AnythingLLM 在 :$later，不在 :3001。请完全退出桌面版后重开。" -ForegroundColor Yellow
+        return $false
+    }
+    Write-Host '  (提示) AnythingLLM API 尚未就绪；工作区请用 oaoeth / Query' -ForegroundColor Yellow
     return $false
+}
+
+function Migrate-AnythingLLMPort {
+    return Restore-AnythingLLMOnPreferredPort
 }
 
 function Start-OaoAiGateway {
@@ -146,72 +213,62 @@ function Start-OaoAiGateway {
         return $false
     }
 
+    if (Test-GatewayOccupyingAnythingLLMPort) {
+        Write-Host '  (整理) 结束占用 :3001 的旧网关' -ForegroundColor Yellow
+        Stop-OaoAiGatewayProcess | Out-Null
+        Start-Sleep -Milliseconds 600
+    }
+
     if (Test-OaoAiGateway) {
-        Write-Host '  (正常) OAO 本地 AI 网关已运行 (:3001)' -ForegroundColor Green
+        Write-Host "  (正常) OAO 本地 AI 网关已运行 (:$GatewayPort)" -ForegroundColor Green
         return $true
     }
 
-    if (Test-AnythingLLMOnPort -Port $GatewayPort) {
-        Write-Host '  (提示) AnythingLLM 桌面版占用 3001，本地不抢该端口' -ForegroundColor Yellow
-        Write-Host '         前端将直连 Ollama :11434 与 AnythingLLM :3001' -ForegroundColor DarkGray
-        return $false
-    }
-
     $owner = Get-PortOwner -Port $GatewayPort
-    if ($owner -and $owner.Name -match 'AnythingLLM') {
-        Write-Host '  (提示) 端口 3001 仍由 AnythingLLM 占用，跳过网关启动' -ForegroundColor Yellow
-        return $false
-    }
-
     if ($owner -and $owner.CommandLine -notmatch 'oao-ai-gateway\.js') {
-        Write-Host "  (警告) 端口 3001 被 $($owner.Name) 占用，无法启动网关" -ForegroundColor Yellow
+        Write-Host "  (警告) 端口 $GatewayPort 被 $($owner.Name) 占用，跳过可选网关" -ForegroundColor Yellow
         return $false
     }
 
-    Write-Host '  (启动) 正在启动 OAO 本地 AI 网关…' -ForegroundColor Yellow
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) { return $false }
+    Write-Host "  (启动) 可选本地 AI 网关 :$GatewayPort（不占用 3001）…" -ForegroundColor DarkGray
     $log = Join-Path $Root 'oao-services.log'
     $node = (Get-Command node -ErrorAction SilentlyContinue).Source
     $cmd = "/c `"`"$node`" `"$GatewayJs`" >> `"$log`" 2>&1`""
+    $env:OAO_GATEWAY_PORT = "$GatewayPort"
+    $env:OAO_ANYTHINGLLM_UPSTREAM = 'http://127.0.0.1:3001'
     Start-Process -FilePath 'cmd.exe' -ArgumentList $cmd -WorkingDirectory $Root -WindowStyle Hidden
 
     for ($i = 1; $i -le 10; $i++) {
-        Start-Sleep -Milliseconds 600
+        Start-Sleep -Milliseconds 400
         if (Test-OaoAiGateway) {
-            Write-Host '  (正常) OAO 本地 AI 网关已启动 (:3001)' -ForegroundColor Green
+            Write-Host "  (正常) 可选网关已启动 (:$GatewayPort)" -ForegroundColor Green
             return $true
         }
     }
-
-    Write-Host '  (警告) OAO 本地 AI 网关启动超时，请查看 oao-services.log' -ForegroundColor Yellow
     return $false
 }
 
 function Ensure-OaoAiGateway {
-    if (Test-AnythingLLMOnPort -Port $GatewayPort -TimeoutSec 1) {
-        Write-Host '  (正常) AnythingLLM :3001 直连，无需本地网关' -ForegroundColor Green
-        return $true
+    if (Test-GatewayOccupyingAnythingLLMPort) {
+        Write-Host '  (整理) 释放 :3001 上的旧网关' -ForegroundColor Yellow
+        Stop-OaoAiGatewayProcess | Out-Null
     }
-    if (Test-AnythingLLMOnPort -Port $AnythingLLMPort -TimeoutSec 1) {
-        return Start-OaoAiGateway
-    }
-    if (Test-OaoAiGateway) {
-        Write-Host '  (提示) :3001 当前是 OAO 网关，AnythingLLM 桌面版未在线' -ForegroundColor Yellow
-        return $false
-    }
-    Write-Host '  (跳过) AnythingLLM 未在线，不抢占 :3001' -ForegroundColor DarkGray
-    return $false
+    Restore-AnythingLLMOnPreferredPort | Out-Null
+    Start-OaoAiGateway | Out-Null
+    return (Test-AnythingLLMOnPort -Port $AnythingLLMPort -TimeoutSec 1)
 }
 
 function Show-OaoAiGatewayStatus {
     Write-Host ''
     Write-Host '--- OAO 本地 AI 统一网关 ---' -ForegroundColor Cyan
-    Write-Host ' 网关      http://127.0.0.1:3001/health'
-    Write-Host ' AnythingLLM http://127.0.0.1:3002/api/ping'
+    Write-Host ' 网关(可选) http://127.0.0.1:18771/health'
+    Write-Host ' AnythingLLM http://127.0.0.1:3001/api/ping'
     Write-Host ' Ollama     http://127.0.0.1:11434/api/tags'
     Write-Host ' SearXNG    http://127.0.0.1:8080/search?q=test&format=json'
     Write-Host ''
     Write-Host ('  网关: ' + $(if (Test-OaoAiGateway) { 'OK' } else { '未运行' }))
-    Write-Host ('  AnythingLLM: ' + $(if ((Test-AnythingLLMOnPort -Port $AnythingLLMPort) -or (Test-AnythingLLMOnPort -Port $GatewayPort)) { 'OK' } else { '未运行' }))
+    Write-Host ('  AnythingLLM: ' + $(if (Test-AnythingLLMOnPort -Port $AnythingLLMPort) { 'OK :3001' } else { '未在 :3001' }))
     Write-Host ('  Ollama: ' + $(if (Test-HttpPort -Port 11434 -Path '/api/tags') { 'OK' } else { '未运行' }))
     Write-Host ('  SearXNG: ' + $(if (Test-HttpPort -Port 8080 -Path '/search?q=test&format=json') { 'OK' } else { '未运行' }))
 }

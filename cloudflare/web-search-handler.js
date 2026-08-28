@@ -122,8 +122,8 @@ export async function handleWebSearch(request, env, corsHeaders) {
   const categories = (url.searchParams.get('categories') || 'general').trim() || 'general';
   const timeRange = (url.searchParams.get('time_range') || '').trim();
   const excludeWiki = url.searchParams.get('exclude') === 'wiki';
-  const unified = !!env.LOCAL_AI_ORIGIN;
-  const origin = String(unified ? env.LOCAL_AI_ORIGIN : env.SEARXNG_ORIGIN || '').replace(/\/$/, '');
+  const origin = String(env.SEARXNG_ORIGIN || '').replace(/\/$/, '');
+  const unified = false;
   const serperKey = String(env.SERPER_API_KEY || '').trim();
 
   let searxError = null;

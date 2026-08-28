@@ -42,6 +42,59 @@
         .login-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
         .login-tab { background: #334155; }
         .login-tab.active { background: #2563eb; }
+        .ops-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .ops-tile {
+            text-align: left;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 16px;
+            color: #e2e8f0;
+            cursor: pointer;
+            width: 100%;
+        }
+        .ops-tile:hover { border-color: #38bdf8; }
+        .ops-tile strong { display: block; font-size: 1rem; margin-bottom: 6px; color: #7dd3fc; }
+        .ops-tile span { font-size: 12px; opacity: .75; line-height: 1.4; display: block; }
+        .ops-tile .ops-meta { margin-top: 10px; font-size: 11px; color: #94a3b8; }
+        .modal-backdrop {
+            position: fixed; inset: 0; z-index: 1000;
+            background: rgba(2, 6, 23, 0.72);
+            display: flex; align-items: center; justify-content: center;
+            padding: 16px;
+        }
+        .modal-backdrop.hidden { display: none !important; }
+        .modal-panel {
+            width: min(980px, 100%);
+            max-height: min(88vh, 900px);
+            overflow: auto;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 14px;
+            padding: 18px 18px 20px;
+            box-shadow: 0 24px 60px rgba(0,0,0,.45);
+        }
+        .modal-head {
+            display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+            margin-bottom: 12px;
+        }
+        .modal-head h2 { margin: 0; font-size: 1.15rem; }
+        .modal-lead { margin: 0 0 14px; font-size: 13px; opacity: .8; line-height: 1.45; }
+        .phase-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+        .phase-list li { font-size: 13px; color: #94a3b8; display: flex; gap: 8px; }
+        .phase-list li.is-done { color: #86efac; }
+        .phase-list li.is-active { color: #7dd3fc; font-weight: 600; }
+        .phase-list li.is-fail { color: #fca5a5; }
+        .disc-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin-bottom: 12px; }
+        .disc-stat { background: #0f172a; border-radius: 10px; padding: 10px; }
+        .disc-stat b { display: block; font-size: 1.2rem; color: #38bdf8; }
+        .disc-stat span { font-size: 11px; opacity: .7; }
+        @media (max-width: 700px) { .disc-stats { grid-template-columns: 1fr 1fr; } }
     </style>
     <script>
         if (!window.OAO_WORKER_URL) window.OAO_WORKER_URL = 'https://oao-ai.wh529007.workers.dev';
@@ -51,7 +104,7 @@
 <body>
     <div class="wrap">
         <h1>OAO 管理面板</h1>
-        <p class="sub">GLM 用量监控 · 限流记录 · 用户管理 · 鉴权存于 Worker Secrets</p>
+        <p class="sub">管理员运维后台 · JWT 鉴权 · 普通用户无权限访问本页功能</p>
 
         <section id="loginPanel" class="card">
             <div class="login-tabs">
@@ -102,6 +155,23 @@
             </div>
 
             <div class="card">
+                <h2 style="margin:0 0 8px;font-size:1rem;">平台运维操作</h2>
+                <p style="margin:0 0 12px;font-size:13px;opacity:.75;">以下功能仅管理员可用，以弹窗方式打开。普通用户无法启动发现、审核或写入 Google。</p>
+                <div class="ops-grid">
+                    <button type="button" class="ops-tile" id="openDiscoveryModalBtn">
+                        <strong>Discovery 发现引擎</strong>
+                        <span>主动发现 .eth 与全球高访问网站 → 标准化去重比对 → 审核队列 → 批准后写入 Google。</span>
+                        <span class="ops-meta" id="opsDiscoveryMeta">待审核：—</span>
+                    </button>
+                    <button type="button" class="ops-tile" id="openUsersModalBtn">
+                        <strong>用户与封禁</strong>
+                        <span>查看登录用户、拉黑 / 解除。敏感操作需管理员身份。</span>
+                        <span class="ops-meta">用户管理弹窗</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
                 <h2 style="margin:0 0 12px;font-size:1rem;">Top 调用钱包</h2>
                 <table>
                     <thead><tr><th>钱包</th><th>调用次数</th></tr></thead>
@@ -116,19 +186,70 @@
                     <tbody id="rateLimitBody"></tbody>
                 </table>
             </div>
-
-            <div class="card">
-                <h2 style="margin:0 0 12px;font-size:1rem;">用户列表</h2>
-                <div style="overflow-x:auto;">
-                    <table>
-                        <thead>
-                            <tr><th>地址</th><th>ENS</th><th>登录</th><th>最近活跃</th><th>状态</th><th>操作</th></tr>
-                        </thead>
-                        <tbody id="usersBody"></tbody>
-                    </table>
-                </div>
-            </div>
         </section>
+    </div>
+
+    <!-- Discovery Engine modal (admin only) -->
+    <div id="discoveryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="discoveryModalTitle">
+        <div class="modal-panel">
+            <div class="modal-head">
+                <div>
+                    <h2 id="discoveryModalTitle">Discovery 发现引擎</h2>
+                    <p style="margin:6px 0 0;font-size:12px;opacity:.65;">任务 ID：<span id="discoveryJobId">—</span></p>
+                </div>
+                <button type="button" class="secondary" id="closeDiscoveryModalBtn">关闭</button>
+            </div>
+            <p class="modal-lead">主动发现值得进入 OAO 目录的 .eth 与全球高访问网站。结果进入审核队列，管理员批准后才写入 Google 正式数据。不会自动入库，不会覆盖已确认数据。</p>
+            <div class="row" style="margin-bottom:12px;">
+                <button type="button" id="discoveryRunBtn">开始发现</button>
+                <button type="button" class="secondary" id="discoveryRefreshBtn">刷新候选</button>
+                <button type="button" class="secondary" id="discoveryBatchApproveBtn">批量批准</button>
+                <button type="button" class="secondary" id="discoveryBatchRejectBtn">批量拒绝</button>
+            </div>
+            <p id="discoveryRunStatus" style="font-size:13px;opacity:.85;margin:0 0 10px;">等待启动。</p>
+            <ul class="phase-list" id="discoveryPhases" aria-label="发现阶段"></ul>
+            <div class="disc-stats">
+                <div class="disc-stat"><b id="discStatTotal">0</b><span>候选</span></div>
+                <div class="disc-stat"><b id="discStatNew">0</b><span>新增 NEW</span></div>
+                <div class="disc-stat"><b id="discStatUpdate">0</b><span>更新 UPDATE</span></div>
+                <div class="disc-stat"><b id="discStatUnchanged">0</b><span>无变化</span></div>
+            </div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="discoverySelectAll" title="全选"></th>
+                            <th>标识</th>
+                            <th>状态</th>
+                            <th>来源</th>
+                            <th>质量</th>
+                            <th>原因 / 变更</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="discoveryBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Users modal -->
+    <div id="usersModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="usersModalTitle">
+        <div class="modal-panel">
+            <div class="modal-head">
+                <h2 id="usersModalTitle">用户与封禁</h2>
+                <button type="button" class="secondary" id="closeUsersModalBtn">关闭</button>
+            </div>
+            <p class="modal-lead">仅管理员可拉黑 / 解除用户。此操作写入平台 D1，不影响 Google 目录数据。</p>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr><th>地址</th><th>ENS</th><th>登录</th><th>最近活跃</th><th>状态</th><th>操作</th></tr>
+                    </thead>
+                    <tbody id="usersBody"></tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -328,6 +449,37 @@
             try { return new Date(iso).toLocaleString('zh-CN'); } catch (_) { return iso; }
         }
 
+        function renderDiscovery(candidates) {
+            const body = document.getElementById('discoveryBody');
+            if (!body) return;
+            body.innerHTML = (candidates || []).map((c) => {
+                const name = escapeHtml(c.ensName || c.domain || c.url || c.id);
+                const changes = (c.changeSet || []).map((x) => x.field + ': ' + (x.old || '∅') + ' → ' + (x.new || '')).join('<br>');
+                const reason = escapeHtml((c.discoverReason || '').slice(0, 160));
+                return '<tr>' +
+                    '<td><input type="checkbox" class="disc-check" value="' + escapeAttr(c.id) + '"></td>' +
+                    '<td><div><strong>' + name + '</strong></div>' +
+                    '<div style="opacity:.7;font-size:12px;">' + escapeHtml(c.title || '') + '</div></td>' +
+                    '<td><span class="badge ' + (c.matchStatus === 'UPDATE' ? 'badge-warn' : 'badge-ok') + '">' +
+                    escapeHtml(c.matchStatus) + '</span><div style="font-size:11px;opacity:.7;margin-top:4px;">' +
+                    escapeHtml(c.syncStatus || c.reviewStatus || '') + '</div></td>' +
+                    '<td>' + escapeHtml(c.sourceType || '') +
+                    (c.trafficRank ? '<div style="font-size:11px;">#' + c.trafficRank + '</div>' : '') + '</td>' +
+                    '<td>' + (c.qualityScore || 0) + '<div style="font-size:11px;">' +
+                    Math.round((c.confidence || 0) * 100) + '%</div></td>' +
+                    '<td style="max-width:280px;font-size:12px;">' + reason + (changes ? '<hr style="border-color:#334155">' + changes : '') + '</td>' +
+                    '<td class="row">' +
+                    '<button type="button" data-disc="approve" data-id="' + escapeAttr(c.id) + '">批准</button>' +
+                    '<button type="button" class="secondary" data-disc="reject" data-id="' + escapeAttr(c.id) + '">拒绝</button>' +
+                    '</td></tr>';
+            }).join('') || '<tr><td colspan="7">暂无待审核候选</td></tr>';
+        }
+
+        async function refreshDiscovery() {
+            const data = await adminFetch('/admin/api/discovery/candidates?status=WAITING_REVIEW');
+            renderDiscovery(data.candidates || []);
+        }
+
         async function refreshAll() {
             const days = parseInt(document.getElementById('daysSelect').value, 10) || 14;
             const [stats, usersData] = await Promise.all([
@@ -341,6 +493,9 @@
             renderTopWallets(stats.topWallets || []);
             renderRateLimits(stats.rateLimitEvents || []);
             renderUsers(usersData.users || []);
+            try { await refreshDiscovery(); } catch (e) {
+                document.getElementById('discoveryRunStatus').textContent = 'Discovery：' + (e.message || e);
+            }
         }
 
         document.getElementById('tabWallet').addEventListener('click', () => {
@@ -394,6 +549,111 @@
                 });
                 await refreshAll();
             } catch (err) { alert(err.message || '操作失败'); }
+        });
+
+        document.getElementById('discoveryRunBtn')?.addEventListener('click', async () => {
+            const status = document.getElementById('discoveryRunStatus');
+            status.textContent = '正在运行 Discovery Job……';
+            try {
+                const data = await adminFetch('/admin/api/discovery/run', {
+                    method: 'POST',
+                    body: { channels: ['ETH', 'TRAFFIC'], ethLimit: 20, trafficTopN: 20 },
+                });
+                status.textContent = data.ok
+                    ? ('完成 job=' + data.jobId + ' · NEW ' + (data.stats?.new || 0) + ' · UPDATE ' + (data.stats?.update || 0) + ' · UNCHANGED ' + (data.stats?.unchanged || 0))
+                    : ('失败：' + (data.error || data.message || 'unknown'));
+                await refreshDiscovery();
+            } catch (err) {
+                status.textContent = '失败：' + (err.message || err);
+            }
+        });
+        document.getElementById('discoveryRefreshBtn')?.addEventListener('click', () => {
+            refreshDiscovery().catch((e) => alert(e.message));
+        });
+        document.getElementById('discoverySelectAll')?.addEventListener('change', (e) => {
+            document.querySelectorAll('.disc-check').forEach((c) => { c.checked = e.target.checked; });
+        });
+        async function batchDiscovery(action) {
+            const ids = [...document.querySelectorAll('.disc-check:checked')].map((c) => c.value);
+            if (!ids.length) return alert('请先勾选候选');
+            if (action === 'approve' && !confirm('确认批量批准 ' + ids.length + ' 条并写入 Google？')) return;
+            const data = await adminFetch('/admin/api/discovery/candidates/batch', {
+                method: 'POST',
+                body: { action, ids, confirm: true },
+            });
+            alert('已处理 ' + (data.results || []).length + ' 条');
+            await refreshDiscovery();
+        }
+        document.getElementById('discoveryBatchApproveBtn')?.addEventListener('click', () => {
+            batchDiscovery('approve').catch((e) => alert(e.message));
+        });
+        document.getElementById('discoveryBatchRejectBtn')?.addEventListener('click', () => {
+            batchDiscovery('reject').catch((e) => alert(e.message));
+        });
+        document.getElementById('discoveryBody')?.addEventListener('click', async (e) => {
+            const btn = e.target.closest('button[data-disc]');
+            if (!btn) return;
+            try {
+                if (btn.dataset.disc === 'approve') {
+                    if (!confirm('确认批准并写入 Google？将读回校验。')) return;
+                    await adminFetch('/admin/api/discovery/candidates/' + encodeURIComponent(btn.dataset.id) + '/approve', {
+                        method: 'POST',
+                        body: {},
+                    });
+                } else {
+                    await adminFetch('/admin/api/discovery/candidates/' + encodeURIComponent(btn.dataset.id) + '/reject', {
+                        method: 'POST',
+                        body: { reason: 'admin_panel' },
+                    });
+                }
+                await refreshDiscovery();
+            } catch (err) {
+                alert(err.message || '操作失败');
+            }
+        });
+
+        if (location.hash === '#discovery') {
+            setTimeout(() => {
+                const modal = document.getElementById('discoveryModal');
+                if (modal) {
+                    modal.classList.remove('hidden');
+                    refreshDiscovery().catch(() => {});
+                }
+            }, 400);
+        }
+
+        function openDiscoveryModal() {
+            document.getElementById('discoveryModal')?.classList.remove('hidden');
+            refreshDiscovery().catch((e) => {
+                const st = document.getElementById('discoveryRunStatus');
+                if (st) st.textContent = 'Discovery：' + (e.message || e);
+            });
+            const meta = document.getElementById('opsDiscoveryMeta');
+            if (meta) meta.textContent = '弹窗已打开';
+        }
+        function closeDiscoveryModal() {
+            document.getElementById('discoveryModal')?.classList.add('hidden');
+        }
+        function openUsersModal() {
+            document.getElementById('usersModal')?.classList.remove('hidden');
+        }
+        function closeUsersModal() {
+            document.getElementById('usersModal')?.classList.add('hidden');
+        }
+        document.getElementById('openDiscoveryModalBtn')?.addEventListener('click', openDiscoveryModal);
+        document.getElementById('closeDiscoveryModalBtn')?.addEventListener('click', closeDiscoveryModal);
+        document.getElementById('openUsersModalBtn')?.addEventListener('click', openUsersModal);
+        document.getElementById('closeUsersModalBtn')?.addEventListener('click', closeUsersModal);
+        document.getElementById('discoveryModal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'discoveryModal') closeDiscoveryModal();
+        });
+        document.getElementById('usersModal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'usersModal') closeUsersModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            closeDiscoveryModal();
+            closeUsersModal();
         });
 
         if (getAdminToken()) {

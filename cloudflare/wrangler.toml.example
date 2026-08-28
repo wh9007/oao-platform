@@ -27,3 +27,25 @@ ZHIPU_MODEL = "glm-4.7-flash"
 # 统一本地 AI 网关（推荐，所有本地 AI 都走这一个 Tunnel 入口）
 # LOCAL_AI_ORIGIN = "https://llm.你的域名.com"
 # ANYTHINGLLM_API_KEY = "（可选，仅 Tunnel 代理 AnythingLLM 时使用）"
+
+# Discovery Engine（批准后写入 Google 用 Apps Script，密钥勿写入本文件）
+# npx wrangler secret put GOOGLE_SHEET_APPEND_URL
+# npx wrangler secret put GOOGLE_SHEET_APPEND_SECRET
+# npx wrangler secret put TRAFFIC_RANKING_CSV_URL   # 可选；默认用 Tranco
+# ETH_DISCOVERY_SEED = "vitalik.eth,oao.eth"       # 可选 ENS 种子
+# SERPER_API_KEY — 若已用于 /web-search，ENS 通道可复用
+
+# 每日定时发现（候选进审核队列，不会自动写 Google）
+# [triggers]
+# crons = ["0 6 * * *"]
+
+# D1（发现引擎 / 管理台需要）
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "oao-platform"
+# database_id = "你的-database-id"
+#
+# D1 迁移：
+#   npx wrangler d1 execute oao-platform --file=./schema.sql
+#   npx wrangler d1 execute oao-platform --file=./schema-v2-admin.sql
+#   npx wrangler d1 execute oao-platform --file=./schema-v4-discovery.sql

@@ -11,9 +11,19 @@ import { getAdminWallets } from './rate-limit.js';
 
 const ADMIN_TTL = 86400 * 12;
 
+function resolveConfiguredAdminPassword(env) {
+  // Align with OAO.html resolveAdminPassword(): window.OAO_ADMIN_PASSWORD || 'oao-test'
+  const configured = String(env.OAO_ADMIN_PASSWORD || '').trim();
+  return configured || 'oao-test';
+}
+
+function resolveAdminJwtSecret(env) {
+  return env.OAO_ADMIN_JWT_SECRET || env.OAO_JWT_SECRET || 'oao-admin-dev-jwt-secret';
+}
+
 async function requireAdmin(request, env) {
   const token = getBearerToken(request);
-  const secret = env.OAO_ADMIN_JWT_SECRET || env.OAO_JWT_SECRET;
+  const secret = resolveAdminJwtSecret(env);
   if (!token || !secret) return null;
   const payload = await verifyJwt(token, secret);
   if (!payload?.role || payload.role !== 'admin') return null;
@@ -33,21 +43,24 @@ export async function handleAdminApi(request, env, url, corsHeaders) {
   const path = url.pathname;
 
   if (path === '/admin/login' && request.method === 'POST') {
-    if (!env.OAO_ADMIN_PASSWORD) {
-      return json({ error: 'admin_not_configured', hint: 'Set OAO_ADMIN_PASSWORD secret' }, 503, corsHeaders);
-    }
     let body;
     try { body = await request.json(); } catch (_) {
       return json({ error: 'invalid_json' }, 400, corsHeaders);
     }
     const password = String(body.password || '');
-    if (!safeEqual(password, env.OAO_ADMIN_PASSWORD)) {
+    const expected = resolveConfiguredAdminPassword(env);
+    if (!safeEqual(password, expected)) {
       return json({ error: 'invalid_password' }, 401, corsHeaders);
     }
-    const secret = env.OAO_ADMIN_JWT_SECRET || env.OAO_JWT_SECRET;
-    if (!secret) return json({ error: 'jwt_secret_missing' }, 503, corsHeaders);
+    const secret = resolveAdminJwtSecret(env);
     const token = await signJwt({ role: 'admin', sub: 'admin_password' }, secret, ADMIN_TTL);
-    return json({ ok: true, token, expiresIn: ADMIN_TTL, method: 'password' }, 200, corsHeaders);
+    return json({
+      ok: true,
+      token,
+      expiresIn: ADMIN_TTL,
+      method: 'password',
+      usingDefaultPassword: !String(env.OAO_ADMIN_PASSWORD || '').trim(),
+    }, 200, corsHeaders);
   }
 
   if (path === '/admin/login/wallet' && request.method === 'POST') {
@@ -76,8 +89,7 @@ export async function handleAdminApi(request, env, url, corsHeaders) {
     });
     if (!valid) return json({ error: 'invalid_signature' }, 401, corsHeaders);
 
-    const secret = env.OAO_ADMIN_JWT_SECRET || env.OAO_JWT_SECRET;
-    if (!secret) return json({ error: 'jwt_secret_missing' }, 503, corsHeaders);
+    const secret = resolveAdminJwtSecret(env);
     const token = await signJwt({ role: 'admin', sub: address }, secret, ADMIN_TTL);
     return json({ ok: true, token, expiresIn: ADMIN_TTL, method: 'wallet', address }, 200, corsHeaders);
   }

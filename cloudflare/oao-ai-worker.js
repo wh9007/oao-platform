@@ -9,6 +9,9 @@
  *   POST /api/user/*              用户数据（D1，需登录 sync）
  *   POST /admin/login             管理员登录
  *   GET  /admin/api/*             管理面板 API（JWT）
+ *   POST /api/discovery/run       Discovery Engine（公开，限流）
+ *   GET  /api/discovery/jobs/:id  Discovery 任务状态
+ *   /admin/api/discovery/*        Discovery 审核 / 同步（JWT）
  *   /ollama/* /api/*              本机 Tunnel 代理
  *   /meeting                      视频会议信令
  *
@@ -17,6 +20,10 @@
  *   OAO_ADMIN_PASSWORD            管理员密码
  *   OAO_ADMIN_JWT_SECRET          管理员 JWT 密钥
  *   OAO_USER_JWT_SECRET           用户 JWT 密钥（可与 ADMIN 分开）
+ *   GOOGLE_SHEET_APPEND_URL       Apps Script Web App（批准后写入）
+ *   GOOGLE_SHEET_APPEND_SECRET    Apps Script 共享密钥
+ *   TRAFFIC_RANKING_CSV_URL       可选自定义流量榜 CSV
+ *   ETH_DISCOVERY_SEED            可选 ENS 种子（逗号分隔）
  */
 
 import { MeetingRoom } from './meeting-room.js';
@@ -24,6 +31,8 @@ import { handleGlmChat, handleGlmHealth } from './glm-handler.js';
 import { handleUserApi } from './user-api.js';
 import { handleAdminApi } from './admin-api.js';
 import { handleWebSearch } from './web-search-handler.js';
+import { handleDiscoveryApi } from './discovery-handler.js';
+import { createDiscoveryJob, runDiscoveryJob } from './discovery/engine.js';
 import { FALLBACK_NAV_CSV } from './nav-sites-fallback.js';
 
 export { MeetingRoom };
@@ -122,7 +131,7 @@ async function handleGatewayHealth(request, env) {
     }), { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } }));
   }
   try {
-    const upstream = await fetch(`${origin}/health`, {
+    const upstream = await fetch(`${origin}/api/ping`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(10000),
@@ -170,6 +179,11 @@ export default {
 
     if (path.startsWith('/api/user/')) {
       return withCors(await handleUserApi(request, env, url, CORS));
+    }
+
+    if (path.startsWith('/api/discovery') || path.startsWith('/admin/api/discovery')) {
+      const discoveryRes = await handleDiscoveryApi(request, env, url, CORS);
+      if (discoveryRes) return withCors(discoveryRes);
     }
 
     if (path.startsWith('/admin/')) {
@@ -264,6 +278,7 @@ export default {
           '/glm/health', '/glm/chat',
           '/api/user/sync', '/api/user/me', '/api/user/meetings', '/api/user/translate',
           '/admin/login', '/admin/api/stats', '/admin/api/users',
+          '/api/discovery/run', '/api/discovery/jobs/:id', '/admin/api/discovery/*',
           '/web-search', '/nav-sites', '/ollama/*', '/api/*', '/meeting', '/auth/wechat/config',
         ],
       }), {
@@ -276,17 +291,14 @@ export default {
     }
 
     if (path.startsWith('/ollama')) {
-      const unified = !!env.LOCAL_AI_ORIGIN;
-      const origin = unified ? env.LOCAL_AI_ORIGIN : env.OLLAMA_ORIGIN;
+      const origin = String(env.OLLAMA_ORIGIN || '').replace(/\/$/, '');
       if (!origin) {
         return withCors(new Response(JSON.stringify({
-          error: unified ? 'LOCAL_AI_ORIGIN not configured' : 'OLLAMA_ORIGIN not configured',
-          hint: unified
-            ? 'Set Worker variable LOCAL_AI_ORIGIN to your OAO local AI gateway hostname'
-            : 'Set Worker variable OLLAMA_ORIGIN to your Tunnel hostname for localhost:11434',
+          error: 'OLLAMA_ORIGIN not configured',
+          hint: 'Set Worker variable OLLAMA_ORIGIN to https://ollama.wh9007.dpdns.org',
         }), { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } }));
       }
-      return proxyHttp(request, origin, { stripPrefix: unified ? '' : '/ollama' });
+      return proxyHttp(request, origin, { stripPrefix: '/ollama' });
     }
 
     const llmOrigin = env.LOCAL_AI_ORIGIN || env.LLM_ORIGIN;
@@ -306,10 +318,30 @@ export default {
         '/glm/health', '/glm/chat',
         '/api/user/sync', '/api/user/me', '/api/user/meetings', '/api/user/translate',
         '/admin/login', '/admin/api/stats', '/admin/api/users',
+        '/api/discovery/run', '/api/discovery/jobs/:id', '/admin/api/discovery/*',
         '/web-search', '/nav-sites', '/ollama/*', '/api/*', '/meeting', '/auth/wechat/config',
       ],
     }), {
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
     }));
+  },
+
+  /**
+   * Daily Discovery Scheduler (configure in wrangler triggers.crons).
+   * Runs ETH + TRAFFIC channels; candidates wait for admin review — never auto-write Google.
+   */
+  async scheduled(event, env, ctx) {
+    if (!env.DB) return;
+    ctx.waitUntil((async () => {
+      try {
+        const jobId = await createDiscoveryJob(env.DB, {
+          channels: ['ETH', 'TRAFFIC'],
+          triggeredBy: 'cron:' + (event.cron || 'scheduled'),
+        });
+        await runDiscoveryJob(env, jobId, { ethLimit: 24, trafficTopN: 20, fast: true });
+      } catch (err) {
+        console.error('discovery_cron_failed', err?.message || err);
+      }
+    })());
   },
 };
