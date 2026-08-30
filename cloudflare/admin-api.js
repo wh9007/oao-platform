@@ -11,14 +11,15 @@ import { getAdminWallets } from './rate-limit.js';
 
 const ADMIN_TTL = 86400 * 12;
 
+// No fallback password: an unset secret must fail closed rather than accept a
+// well-known default that would let anyone mint an admin token.
 function resolveConfiguredAdminPassword(env) {
-  // Align with OAO.html resolveAdminPassword(): window.OAO_ADMIN_PASSWORD || 'oao-test'
-  const configured = String(env.OAO_ADMIN_PASSWORD || '').trim();
-  return configured || 'oao-test';
+  return String(env.OAO_ADMIN_PASSWORD || '').trim();
 }
 
-function resolveAdminJwtSecret(env) {
-  return env.OAO_ADMIN_JWT_SECRET || env.OAO_JWT_SECRET || 'oao-admin-dev-jwt-secret';
+// Same rule for the signing key: without it, admin tokens are forgeable.
+export function resolveAdminJwtSecret(env) {
+  return String(env.OAO_ADMIN_JWT_SECRET || env.OAO_JWT_SECRET || '').trim();
 }
 
 async function requireAdmin(request, env) {
@@ -49,18 +50,19 @@ export async function handleAdminApi(request, env, url, corsHeaders) {
     }
     const password = String(body.password || '');
     const expected = resolveConfiguredAdminPassword(env);
+    if (!expected) {
+      return json({
+        error: 'admin_password_not_configured',
+        hint: 'Set Worker secret OAO_ADMIN_PASSWORD',
+      }, 503, corsHeaders);
+    }
     if (!safeEqual(password, expected)) {
       return json({ error: 'invalid_password' }, 401, corsHeaders);
     }
     const secret = resolveAdminJwtSecret(env);
+    if (!secret) return json({ error: 'admin_jwt_secret_not_configured' }, 503, corsHeaders);
     const token = await signJwt({ role: 'admin', sub: 'admin_password' }, secret, ADMIN_TTL);
-    return json({
-      ok: true,
-      token,
-      expiresIn: ADMIN_TTL,
-      method: 'password',
-      usingDefaultPassword: !String(env.OAO_ADMIN_PASSWORD || '').trim(),
-    }, 200, corsHeaders);
+    return json({ ok: true, token, expiresIn: ADMIN_TTL, method: 'password' }, 200, corsHeaders);
   }
 
   if (path === '/admin/login/wallet' && request.method === 'POST') {
@@ -90,6 +92,7 @@ export async function handleAdminApi(request, env, url, corsHeaders) {
     if (!valid) return json({ error: 'invalid_signature' }, 401, corsHeaders);
 
     const secret = resolveAdminJwtSecret(env);
+    if (!secret) return json({ error: 'admin_jwt_secret_not_configured' }, 503, corsHeaders);
     const token = await signJwt({ role: 'admin', sub: address }, secret, ADMIN_TTL);
     return json({ ok: true, token, expiresIn: ADMIN_TTL, method: 'wallet', address }, 200, corsHeaders);
   }

@@ -1,4 +1,4 @@
-# Configure Google Sheet write for Discovery approve → Apps Script
+﻿# Configure Google Sheet write for Discovery approve → Apps Script
 # Prerequisites:
 #   1. Open your OAO nav Google Sheet → Extensions → Apps Script
 #   2. Paste cloudflare/apps-script/discovery-sheet-write.gs

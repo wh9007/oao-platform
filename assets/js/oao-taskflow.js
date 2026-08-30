@@ -157,6 +157,10 @@
       verification: task.verification || null,
       settlement: task.settlement || null,
       error: task.error || null,
+      // Link to the backend Task Engine record; the engine owns the real state.
+      remoteTaskId: task.remoteTaskId || null,
+      remoteStatus: task.remoteStatus || null,
+      remoteRunCount: Number(task.remoteRunCount || 0),
       flowStep,
       steps: Array.isArray(task.steps) && task.steps.length
         ? task.steps

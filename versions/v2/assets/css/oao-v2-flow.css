@@ -1,0 +1,699 @@
+/* —— OAO Flow Board: ask → process → result with link lines —— */
+
+.oao-console-zones--hidden,
+.oao-console-zones[hidden] {
+  display: none !important;
+}
+
+/* Kill duplicate mini pipeline (system.css uses display:grid which overrides [hidden]) */
+#oaoFlowBoard .oao-mini-pipeline,
+#shellTaskMiniPipeline,
+.oao-user-console .oao-mini-pipeline {
+  display: none !important;
+  visibility: hidden !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}
+
+.oao-user-console .oao-shell-feature-desc {
+  max-width: 36rem;
+}
+
+/* Console content is taller than the Agents shell — scroll inside the card only */
+#pageShellAgents.active .oao-shell-workspace:has(.oao-ws-console),
+#pageShellAgents.active .oao-shell-workspace:has(#shellAgentsPanelTasks.active) {
+  min-height: 0;
+  overflow: hidden !important;
+}
+
+#shellAgentsPanelOverview.active,
+#shellAgentsPanelTasks.active {
+  min-height: 0;
+  overflow: hidden;
+}
+
+#shellAgentsPanelOverview .oao-ws-console,
+#shellAgentsPanelTasks .oao-shell-tasks-panel.oao-user-console {
+  min-height: 0;
+  max-height: 100%;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-bottom: 28px;
+  box-sizing: border-box;
+}
+
+/* Workspace tabs */
+.oao-ws-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.oao-ws-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(18, 18, 18, 0.05);
+  flex-shrink: 0;
+}
+
+.oao-ws-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #6b7280;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.oao-ws-tab.is-active {
+  background: #fff;
+  color: #121212;
+  box-shadow: 0 1px 2px rgba(18, 18, 18, 0.08);
+}
+
+.oao-ws-panel[hidden] {
+  display: none !important;
+}
+
+.oao-ws-records {
+  padding: 4px 2px 8px;
+}
+
+.oao-ws-current-task {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(18, 18, 18, 0.12);
+}
+
+.oao-ws-current-title {
+  margin: 0 0 2px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.oao-ws-current-status {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #6b7280;
+}
+
+.oao-ws-auth-gate {
+  margin: 12px 0 8px;
+  padding: 28px 20px;
+  text-align: center;
+  border: 1px dashed rgba(18, 18, 18, 0.16);
+  border-radius: 12px;
+  background: #fafafa;
+}
+
+.oao-ws-auth-title {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.oao-ws-auth-desc {
+  margin: 0 auto 16px;
+  max-width: 28rem;
+  font-size: 0.88rem;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.oao-ws-console.is-locked .oao-ws-tabs {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.oao-ws-console.is-locked #oaoWsAuthedBody {
+  display: none !important;
+}
+
+.oao-ws-console:not(.is-locked) #oaoWsAuthGate {
+  display: none !important;
+}
+
+.oao-flow-board {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  max-width: min(720px, 100%);
+  margin: 8px auto 16px;
+  box-sizing: border-box;
+}
+
+.oao-flow-stage {
+  width: 100%;
+}
+
+.oao-flow-node {
+  border: 1px solid rgba(18, 18, 18, 0.12);
+  border-radius: 14px;
+  background: #fff;
+  padding: 16px 18px 18px;
+}
+
+.oao-flow-node--ask {
+  border-color: rgba(18, 18, 18, 0.18);
+}
+
+.oao-flow-node--run {
+  background: linear-gradient(180deg, #fffaf6 0%, #fff 55%);
+  border-color: color-mix(in srgb, #ff5e00 28%, #ddd);
+}
+
+.oao-flow-node--out {
+  background: #fafafa;
+}
+
+.oao-flow-node-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.oao-flow-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: #121212;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.oao-flow-node--run .oao-flow-badge {
+  background: #ff5e00;
+}
+
+.oao-flow-node-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.oao-flow-node-sub {
+  margin: 0 0 0 auto;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.oao-flow-node-sub[data-status="COMPLETED"] { color: #067647; }
+.oao-flow-node-sub[data-status="FAILED"] { color: #b42318; }
+.oao-flow-node-sub[data-status="EXECUTING"],
+.oao-flow-node-sub[data-status="MATCHING"],
+.oao-flow-node-sub[data-status="DISCOVERING"],
+.oao-flow-node-sub[data-status="DISPATCHING"],
+.oao-flow-node-sub[data-status="VERIFYING"],
+.oao-flow-node-sub[data-status="SETTLING"],
+.oao-flow-node-sub[data-status="RETRYING"],
+.oao-flow-node-sub[data-status="ANALYZING"],
+.oao-flow-node-sub[data-status="MATCHED"] {
+  color: #ff5e00;
+}
+
+.oao-flow-title-input {
+  margin-bottom: 8px;
+}
+
+.oao-flow-ask-input {
+  width: 100%;
+  min-height: 64px;
+  max-height: 140px;
+  resize: vertical;
+  border: 1px solid rgba(18, 18, 18, 0.14);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.oao-flow-run {
+  margin-top: 12px;
+  width: 100%;
+  justify-content: center;
+  font-weight: 700;
+  min-height: 44px;
+}
+
+/* Vertical connector line between stages */
+.oao-flow-link {
+  display: flex;
+  justify-content: center;
+  height: 28px;
+  position: relative;
+}
+
+.oao-flow-link i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  background: rgba(18, 18, 18, 0.18);
+  position: relative;
+}
+
+.oao-flow-link i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid rgba(18, 18, 18, 0.35);
+  border-bottom: 2px solid rgba(18, 18, 18, 0.35);
+  transform: translateX(-50%) rotate(45deg);
+  background: transparent;
+}
+
+.oao-flow-board.is-running .oao-flow-link i {
+  background: #ff5e00;
+}
+
+.oao-flow-board.is-running .oao-flow-link i::after {
+  border-color: #ff5e00;
+}
+
+.oao-flow-board.is-done .oao-flow-link i {
+  background: #121212;
+}
+
+.oao-flow-board.is-done .oao-flow-link i::after {
+  border-color: #121212;
+}
+
+/* —— Horizontal pipe: dots + lines only (no cards / boxes) —— */
+#oaoFlowBoard .oao-flow-pipe-wrap,
+#shellAgentsTaskFlow.oao-flow-pipe-wrap {
+  margin: 4px 0 10px;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#oaoFlowBoard .oao-flow-pipe.oao-taskflow-steps {
+  display: flex !important;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 4px 4px 0;
+  position: relative;
+  flex-wrap: nowrap !important;
+}
+
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-step {
+  flex: 1 1 0;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  position: relative;
+  z-index: 1;
+  border: 0 !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 2px !important;
+  margin: 0 !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  max-width: 100%;
+  opacity: 1 !important;
+  border-radius: 0 !important;
+  font-size: 0.78rem !important;
+  font-weight: 600;
+  color: #6b7280;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Dot (CSS-only — survives i18n textContent wipe) */
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-step::before {
+  content: '' !important;
+  display: block !important;
+  width: 12px !important;
+  height: 12px !important;
+  margin: 0 auto !important;
+  border-radius: 50% !important;
+  border: 2px solid rgba(18, 18, 18, 0.28) !important;
+  background: #fff !important;
+  box-sizing: border-box !important;
+  box-shadow: none !important;
+  flex: 0 0 auto !important;
+  position: relative !important;
+  z-index: 2 !important;
+  order: -1;
+}
+
+/* Connector line to next node */
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-step::after {
+  content: '' !important;
+  position: absolute !important;
+  top: 5px !important;
+  left: calc(50% + 8px) !important;
+  width: calc(100% - 16px) !important;
+  height: 2px !important;
+  margin: 0 !important;
+  background: rgba(18, 18, 18, 0.16) !important;
+  border: none !important;
+  border-radius: 0 !important;
+  z-index: 0 !important;
+  transform: none !important;
+  inset: auto !important;
+  font-size: 0 !important;
+  color: transparent !important;
+}
+
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-step:last-child::after {
+  display: none !important;
+  content: none !important;
+}
+
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-step.is-done {
+  color: #121212 !important;
+}
+
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-step.is-active {
+  color: #121212 !important;
+}
+
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-step.is-done::before {
+  background: #121212 !important;
+  border-color: #121212 !important;
+}
+
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-step.is-active::before {
+  background: #ff5e00 !important;
+  border-color: #ff5e00 !important;
+  box-shadow: 0 0 0 4px rgba(255, 94, 0, 0.2) !important;
+}
+
+#oaoFlowBoard.is-failed .oao-flow-pipe .oao-taskflow-step.is-active::before {
+  background: #b42318 !important;
+  border-color: #b42318 !important;
+  box-shadow: 0 0 0 4px rgba(180, 35, 24, 0.16) !important;
+}
+
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-step.is-done::after,
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-step.is-active::after,
+#oaoFlowBoard.is-running .oao-flow-pipe .oao-taskflow-step.is-done::after {
+  background: #ff5e00 !important;
+}
+
+#oaoFlowBoard .oao-flow-pipe .oao-taskflow-num,
+#oaoFlowBoard .oao-flow-pipe .oao-flow-dot {
+  display: none !important;
+}
+
+.oao-flow-live {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.oao-flow-match {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(18, 18, 18, 0.08);
+}
+
+.oao-flow-match-line {
+  margin: 0 0 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.oao-flow-hint {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: #6b7280;
+}
+
+.oao-flow-result-empty {
+  padding: 14px 4px 8px;
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+.oao-flow-result-empty p {
+  margin: 0 0 4px;
+}
+
+.oao-flow-result .oao-task-result-pre {
+  margin: 0;
+  max-height: 180px;
+  background: #fff;
+  border: 1px solid rgba(18, 18, 18, 0.08);
+}
+
+.oao-flow-tasks {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(18, 18, 18, 0.12);
+}
+
+.oao-flow-tasks-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.oao-flow-tasks-head h4 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.oao-flow-tasks-desc {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.oao-flow-detail {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(18, 18, 18, 0.1);
+  background: #fff;
+}
+
+.oao-flow-board.is-running .oao-flow-node--run {
+  box-shadow: 0 0 0 1px rgba(255, 94, 0, 0.25);
+}
+
+.oao-flow-board.is-done .oao-flow-node--out {
+  border-color: rgba(18, 18, 18, 0.22);
+}
+
+@media (max-width: 640px) {
+  .oao-flow-board {
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  #oaoFlowBoard .oao-flow-pipe .oao-taskflow-step {
+    font-size: 0.68rem !important;
+  }
+
+  .oao-flow-node {
+    padding: 14px;
+  }
+
+  #shellAgentsPanelOverview .oao-ws-console,
+  #shellAgentsPanelTasks .oao-shell-tasks-panel.oao-user-console {
+    padding-bottom: 36px;
+  }
+}
+
+/* —— Dark theme: flow nodes / pipe / inputs —— */
+[data-theme="dark"] .oao-flow-node {
+  background: #1a1f2a;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #e8edf5;
+}
+
+[data-theme="dark"] .oao-flow-node--ask {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-theme="dark"] .oao-flow-node--run {
+  background: linear-gradient(180deg, #241c16 0%, #1a1f2a 55%);
+  border-color: color-mix(in srgb, #ff5e00 40%, rgba(255, 255, 255, 0.12));
+}
+
+html[data-theme="dark"] #oaoFlowBoard .oao-flow-node.oao-flow-node--out,
+html[data-theme="dark"] #oaoConsoleManageBlock .oao-flow-node--out,
+[data-theme="dark"] #oaoFlowBoard .oao-flow-node.oao-flow-node--out,
+[data-theme="dark"] #oaoConsoleManageBlock .oao-flow-node--out,
+[data-theme="dark"] .oao-flow-node--out {
+  background: #161b24 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #e8edf5 !important;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] #oaoConsoleManageBlock .oao-flow-node-title,
+[data-theme="dark"] #oaoConsoleManageBlock .oao-flow-node-title,
+[data-theme="dark"] .oao-flow-node--out .oao-flow-node-title {
+  color: #f3f6fb !important;
+}
+
+html[data-theme="dark"] #oaoConsoleManageBlock .oao-flow-result-empty,
+html[data-theme="dark"] #oaoConsoleManageBlock .oao-flow-result-empty p,
+html[data-theme="dark"] #oaoConsoleManageBlock .oao-flow-result-empty strong,
+[data-theme="dark"] #oaoConsoleManageBlock .oao-flow-result-empty,
+[data-theme="dark"] #oaoConsoleManageBlock .oao-flow-result-empty p,
+[data-theme="dark"] .oao-flow-node--out .oao-flow-result-empty,
+[data-theme="dark"] .oao-flow-node--out .oao-flow-result-empty p {
+  color: #9aa3b2 !important;
+}
+
+[data-theme="dark"] .oao-flow-node--out .oao-flow-badge {
+  background: #e8edf5;
+  color: #121212;
+}
+
+[data-theme="dark"] .oao-flow-node--out .oao-task-result-pre,
+[data-theme="dark"] .oao-flow-result .oao-task-result-pre {
+  background: #0f141c !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #e8edf5 !important;
+}
+
+[data-theme="dark"] .oao-flow-node-title {
+  color: #f3f6fb;
+}
+
+[data-theme="dark"] .oao-flow-node-sub {
+  color: #9aa3b2;
+}
+
+[data-theme="dark"] .oao-flow-node-sub[data-status="COMPLETED"] { color: #6ee7b7; }
+[data-theme="dark"] .oao-flow-node-sub[data-status="FAILED"] { color: #fca5a5; }
+
+[data-theme="dark"] .oao-flow-badge {
+  background: #e8edf5;
+  color: #121212;
+}
+
+[data-theme="dark"] .oao-flow-node--run .oao-flow-badge {
+  background: #ff5e00;
+  color: #fff;
+}
+
+[data-theme="dark"] .oao-flow-ask-input,
+[data-theme="dark"] .oao-flow-title-input,
+[data-theme="dark"] .oao-flow-node textarea,
+[data-theme="dark"] .oao-flow-node input[type="text"] {
+  background: #0f141c;
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #e8edf5;
+}
+
+[data-theme="dark"] .oao-flow-ask-input::placeholder,
+[data-theme="dark"] .oao-flow-title-input::placeholder,
+[data-theme="dark"] .oao-flow-node textarea::placeholder {
+  color: #7b8494;
+}
+
+[data-theme="dark"] .oao-flow-link i {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+[data-theme="dark"] .oao-flow-link i::after {
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+[data-theme="dark"] .oao-flow-board.is-done .oao-flow-link i {
+  background: #e8edf5;
+}
+
+[data-theme="dark"] .oao-flow-board.is-done .oao-flow-link i::after {
+  border-color: #e8edf5;
+}
+
+[data-theme="dark"] #oaoFlowBoard .oao-flow-pipe .oao-taskflow-step {
+  color: #9aa3b2 !important;
+}
+
+[data-theme="dark"] #oaoFlowBoard .oao-flow-pipe .oao-taskflow-step::before {
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  background: #1a1f2a !important;
+}
+
+[data-theme="dark"] #oaoFlowBoard .oao-flow-pipe .oao-taskflow-step::after {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+
+[data-theme="dark"] #oaoFlowBoard .oao-flow-pipe .oao-taskflow-step.is-done,
+[data-theme="dark"] #oaoFlowBoard .oao-flow-pipe .oao-taskflow-step.is-active {
+  color: #f3f6fb !important;
+}
+
+[data-theme="dark"] #oaoFlowBoard .oao-flow-pipe .oao-taskflow-step.is-done::before {
+  background: #e8edf5 !important;
+  border-color: #e8edf5 !important;
+}
+
+[data-theme="dark"] .oao-flow-hint,
+[data-theme="dark"] .oao-flow-tasks-desc,
+[data-theme="dark"] .oao-flow-result-empty,
+[data-theme="dark"] .oao-flow-result-empty p {
+  color: #9aa3b2;
+}
+
+[data-theme="dark"] .oao-flow-detail {
+  background: #0f141c;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #e8edf5;
+}
+
+[data-theme="dark"] .oao-flow-board.is-done .oao-flow-node--out {
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  background: #161b24 !important;
+}
+
+[data-theme="dark"] .oao-flow-board.is-running .oao-flow-node--run {
+  box-shadow: 0 0 0 1px rgba(255, 94, 0, 0.35);
+}

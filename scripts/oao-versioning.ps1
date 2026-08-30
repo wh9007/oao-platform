@@ -1,4 +1,4 @@
-# OAO static site versioning helpers for GitHub Pages
+﻿# OAO static site versioning helpers for GitHub Pages
 # versions/v1 冻结后不会被覆盖；仓库根目录 = 线上当前版（域名默认入口）
 
 function Get-OaoVersionsRoot {

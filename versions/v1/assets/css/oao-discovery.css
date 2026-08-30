@@ -1,0 +1,190 @@
+/* OAO Discovery Engine panel */
+
+#oaoDiscoveryPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  padding: 16px 18px 20px;
+  box-sizing: border-box;
+  overflow: auto;
+  color: #152033;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(245, 248, 252, 0.92));
+  border: 1px solid rgba(21, 32, 51, 0.08);
+  border-radius: 14px;
+}
+
+#oaoDiscoveryPanel h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+#oaoDiscoveryPanel .oao-discovery-lead {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #3a4658;
+}
+
+#oaoDiscoveryPanel .oao-discovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#oaoDiscoveryPanel .oao-discovery-actions button {
+  border: 1px solid rgba(21, 32, 51, 0.16);
+  background: #152033;
+  color: #fff;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+#oaoDiscoveryPanel .oao-discovery-actions button.is-ghost {
+  background: transparent;
+  color: #152033;
+}
+
+#oaoDiscoveryPanel .oao-discovery-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#oaoDiscoveryPhases {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.oao-discovery-phase {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92rem;
+  color: #526070;
+}
+
+.oao-discovery-phase.is-done { color: #0f5132; }
+.oao-discovery-phase.is-active { color: #152033; font-weight: 600; }
+.oao-discovery-phase.is-fail { color: #842029; }
+
+.oao-discovery-phase-mark {
+  width: 1.2em;
+  text-align: center;
+  font-family: ui-monospace, monospace;
+}
+
+.oao-discovery-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.oao-discovery-stat {
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(21, 32, 51, 0.08);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.oao-discovery-stat b {
+  display: block;
+  font-size: 1.25rem;
+  color: #152033;
+}
+
+.oao-discovery-stat span {
+  font-size: 0.75rem;
+  color: #5b6778;
+}
+
+#oaoDiscoveryStatusMsg,
+.oao-discovery-hint,
+#oaoDiscoveryAdminHint {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #3a4658;
+  line-height: 1.4;
+}
+
+#oaoDiscoveryJobId {
+  font-family: ui-monospace, monospace;
+  font-size: 0.78rem;
+  color: #5b6778;
+}
+
+#oaoDiscoveryCandidateList {
+  display: grid;
+  gap: 10px;
+}
+
+.oao-discovery-card {
+  border: 1px solid rgba(21, 32, 51, 0.1);
+  border-radius: 12px;
+  padding: 12px;
+  background: #fff;
+}
+
+.oao-discovery-card header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.oao-discovery-card p {
+  margin: 4px 0;
+  font-size: 0.85rem;
+  color: #3a4658;
+}
+
+.oao-discovery-reason {
+  opacity: 0.9;
+}
+
+.oao-discovery-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8eef8;
+  color: #152033;
+}
+
+.oao-discovery-card footer {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.oao-discovery-card footer button {
+  border: 1px solid rgba(21, 32, 51, 0.16);
+  background: #152033;
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.oao-discovery-card footer button.is-ghost {
+  background: #fff;
+  color: #152033;
+}
+
+@media (max-width: 720px) {
+  .oao-discovery-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

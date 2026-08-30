@@ -1,0 +1,6 @@
+{
+  "messages": [{"role": "user", "content": "Translate Hello World to English. Output only the translation."}],
+  "stream": false,
+  "temperature": 0.2,
+  "max_tokens": 64
+}

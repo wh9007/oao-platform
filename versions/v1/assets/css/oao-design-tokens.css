@@ -1,0 +1,198 @@
+﻿/**
+ * OAO Design System — Design Tokens
+ * Monochrome (black / white) + theme-aware contrast
+ */
+:root {
+  /* ── Color: Semantic (B/W only) ── */
+  --oao-color-primary: #121212;
+  --oao-color-secondary: #121212;
+  --oao-color-accent: #ff5e00;
+  --oao-color-success: #121212;
+  --oao-color-warning: #5c5c5c;
+  --oao-color-error: #121212;
+  --oao-color-info: #121212;
+
+  --oao-color-bg: var(--bg-color, #fafafa);
+  --oao-color-surface: var(--panel-bg, #ffffff);
+  --oao-color-surface-elevated: #f3f3f3;
+  --oao-color-surface-soft: rgba(10, 10, 10, 0.04);
+  --oao-color-border: rgba(10, 10, 10, 0.16);
+  --oao-color-border-soft: rgba(10, 10, 10, 0.09);
+  --oao-color-text: var(--text-color, #111111);
+  --oao-color-text-muted: #5c5c5c;
+  --oao-color-text-inverse: #ffffff;
+  --oao-color-accent-soft: rgba(255, 94, 0, 0.1);
+  --oao-color-accent-mid: rgba(255, 94, 0, 0.22);
+
+  /* Status via contrast / weight, not hue */
+  --oao-status-live: #121212;
+  --oao-status-soon: #5c5c5c;
+  --oao-status-prototype: #121212;
+  --oao-status-live-bg: #121212;
+  --oao-status-live-fg: #ffffff;
+  --oao-status-soon-bg: transparent;
+  --oao-status-soon-fg: #5c5c5c;
+  --oao-status-prototype-bg: rgba(18, 18, 18, 0.06);
+  --oao-status-prototype-fg: #121212;
+
+  /* ── Typography ── */
+  --oao-font-family: "Space Grotesk", "Noto Sans SC", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --oao-font-family-display: "Space Grotesk", "Noto Sans SC", "Segoe UI", "PingFang SC", sans-serif;
+  --oao-font-family-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  --oao-text-xs: 0.8125rem;
+  --oao-text-sm: 1rem;
+  --oao-text-base: 1.125rem;
+  --oao-text-md: 1.25rem;
+  --oao-text-lg: 1.375rem;
+  --oao-text-xl: 1.625rem;
+  --oao-text-2xl: 2.125rem;
+  --oao-text-3xl: 2.75rem;
+  --oao-text-hero: clamp(2.75rem, 5.2vw, 4.25rem);
+
+  --oao-font-normal: 400;
+  --oao-font-medium: 500;
+  --oao-font-semibold: 600;
+  --oao-font-bold: 700;
+
+  --oao-leading-tight: 1.2;
+  --oao-leading-normal: 1.5;
+  --oao-leading-relaxed: 1.7;
+
+  --oao-tracking-tight: -0.02em;
+  --oao-tracking-normal: 0;
+  --oao-tracking-wide: 0.06em;
+  --oao-tracking-wider: 0.14em;
+
+  /* ── Spacing ── */
+  --oao-space-0: 0;
+  --oao-space-1: 4px;
+  --oao-space-2: 8px;
+  --oao-space-3: 12px;
+  --oao-space-4: 16px;
+  --oao-space-5: 20px;
+  --oao-space-6: 24px;
+  --oao-space-8: 32px;
+  --oao-space-10: 40px;
+  --oao-space-12: 48px;
+  --oao-space-16: 64px;
+  --oao-space-20: 80px;
+
+  /* ── Layout ── */
+  --oao-topbar-height: 60px;
+  --oao-bottomnav-height: 76px;
+  --oao-container-max: 1280px;
+  --oao-home-max: 1080px;
+  --oao-sidebar-width: 280px;
+  --oao-z-topbar: 10002;
+  --oao-z-drawer: 1200;
+  --oao-z-modal: 10050;
+  --oao-z-toast: 10100;
+
+  /* ── Radius ── */
+  --oao-radius-xs: 2px;
+  --oao-radius-sm: 4px;
+  --oao-radius-md: 6px;
+  --oao-radius-lg: 8px;
+  --oao-radius-xl: 10px;
+  --oao-radius-2xl: 12px;
+  --oao-radius-full: 9999px;
+
+  /* ── Shadow ── */
+  --oao-shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.04);
+  --oao-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --oao-shadow-md: 0 4px 16px rgba(0, 0, 0, 0.06);
+  --oao-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.08);
+  --oao-shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.12);
+  --oao-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.1);
+  --oao-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.08);
+
+  /* ── Motion ── */
+  --oao-duration-fast: 120ms;
+  --oao-duration-normal: 220ms;
+  --oao-duration-slow: 360ms;
+  --oao-ease-default: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --oao-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --oao-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --oao-transition-base: var(--oao-duration-normal) var(--oao-ease-default);
+  --oao-transition-fast: var(--oao-duration-fast) var(--oao-ease-default);
+
+  /* ── Components ── */
+  --oao-btn-height: 40px;
+  --oao-btn-height-sm: 32px;
+  --oao-btn-height-lg: 44px;
+  --oao-btn-padding-x: var(--oao-space-4);
+  --oao-btn-padding-y: var(--oao-space-2);
+  --oao-btn-font-size: var(--oao-text-sm);
+  --oao-btn-font-weight: var(--oao-font-semibold);
+  --oao-btn-radius: var(--oao-radius-md);
+  --oao-btn-icon-size: 18px;
+
+  --oao-input-height: 42px;
+  --oao-input-padding-x: var(--oao-space-4);
+  --oao-input-radius: var(--oao-radius-md);
+  --oao-input-border: 1px solid var(--oao-color-border);
+
+  --oao-modal-width-sm: min(420px, 96vw);
+  --oao-modal-width-md: min(680px, 96vw);
+  --oao-modal-width-lg: min(920px, 96vw);
+  --oao-modal-max-height: min(82vh, 720px);
+  --oao-modal-header-height: 56px;
+  --oao-modal-footer-height: 64px;
+  --oao-modal-padding: var(--oao-space-5);
+
+  --oao-overlay-bg: rgba(0, 0, 0, 0.48);
+  --oao-overlay-blur: 4px;
+  --oao-focus-ring: 0 0 0 2px var(--oao-color-bg), 0 0 0 4px var(--oao-color-accent);
+
+  /* Invert pair for filled controls */
+  --oao-ink: #121212;
+  --oao-paper: #ffffff;
+  --oao-fill: var(--oao-ink);
+  --oao-on-fill: var(--oao-paper);
+}
+
+[data-theme="dark"] {
+  --oao-color-primary: #ffffff;
+  --oao-color-secondary: #ffffff;
+  --oao-color-accent: #ff9a44;
+  --oao-color-success: #ffffff;
+  --oao-color-warning: #a0a0a0;
+  --oao-color-error: #ffffff;
+  --oao-color-info: #ffffff;
+
+  --oao-color-bg: #0e0e0e;
+  --oao-color-surface: #161616;
+  --oao-color-surface-elevated: #1c1c1c;
+  --oao-color-surface-soft: rgba(255, 255, 255, 0.05);
+  --oao-color-border: rgba(255, 255, 255, 0.16);
+  --oao-color-border-soft: rgba(255, 255, 255, 0.09);
+  --oao-color-text: #f2f2f2;
+  --oao-color-text-muted: #a0a0a0;
+  --oao-color-text-inverse: #121212;
+  --oao-color-accent-soft: rgba(255, 154, 68, 0.14);
+  --oao-color-accent-mid: rgba(255, 154, 68, 0.28);
+
+  --oao-status-live: #ffffff;
+  --oao-status-soon: #a0a0a0;
+  --oao-status-prototype: #ffffff;
+  --oao-status-live-bg: #ffffff;
+  --oao-status-live-fg: #121212;
+  --oao-status-soon-bg: transparent;
+  --oao-status-soon-fg: #a0a0a0;
+  --oao-status-prototype-bg: rgba(255, 255, 255, 0.08);
+  --oao-status-prototype-fg: #f2f2f2;
+
+  --oao-shadow-xs: none;
+  --oao-shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.04);
+  --oao-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --oao-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.4);
+  --oao-shadow-xl: 0 28px 72px rgba(0, 0, 0, 0.5);
+  --oao-overlay-bg: rgba(0, 0, 0, 0.62);
+
+  --oao-ink: #ffffff;
+  --oao-paper: #121212;
+  --oao-fill: var(--oao-ink);
+  --oao-on-fill: var(--oao-paper);
+  --oao-focus-ring: 0 0 0 2px var(--oao-color-bg), 0 0 0 4px var(--oao-color-accent);
+}

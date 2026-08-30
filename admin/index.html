@@ -172,6 +172,21 @@
             </div>
 
             <div class="card">
+                <div class="row" style="justify-content:space-between;margin:0 0 12px;">
+                    <h2 style="margin:0;font-size:1rem;">Task Engine 执行记录</h2>
+                    <button type="button" class="secondary" id="taskRefreshBtn">刷新任务</button>
+                </div>
+                <p style="margin:0 0 12px;font-size:13px;opacity:.75;">全部用户任务的真实后端状态。可取消、重试、查看执行日志；历史状态不可编辑。</p>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead><tr><th>Task ID</th><th>用户</th><th>需求</th><th>状态</th><th>Provider</th><th>验证</th><th>结算</th><th>更新时间</th><th>操作</th></tr></thead>
+                        <tbody id="taskTableBody"></tbody>
+                    </table>
+                </div>
+                <pre id="taskLogBox" class="hidden" style="margin-top:12px;max-height:280px;overflow:auto;background:rgba(0,0,0,.25);padding:12px;border-radius:8px;font-size:12px;white-space:pre-wrap;"></pre>
+            </div>
+
+            <div class="card">
                 <h2 style="margin:0 0 12px;font-size:1rem;">Top 调用钱包</h2>
                 <table>
                     <thead><tr><th>钱包</th><th>调用次数</th></tr></thead>
@@ -496,7 +511,77 @@
             try { await refreshDiscovery(); } catch (e) {
                 document.getElementById('discoveryRunStatus').textContent = 'Discovery：' + (e.message || e);
             }
+            try { await refreshTasks(); } catch (e) {
+                document.getElementById('taskTableBody').innerHTML =
+                    '<tr><td colspan="9">任务读取失败：' + escapeHtml(e.message || String(e)) + '</td></tr>';
+            }
         }
+
+        function escapeHtml(text) {
+            return String(text == null ? '' : text).replace(/[&<>"']/g, (c) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+            }[c]));
+        }
+
+        async function refreshTasks() {
+            const data = await adminFetch('/admin/api/tasks?scope=all&limit=50');
+            const rows = (data.tasks || []).map((task) => {
+                const running = !['COMPLETED', 'FAILED', 'CANCELLED', 'TIMEOUT'].includes(task.status);
+                return '<tr>'
+                    + '<td><code>' + escapeHtml(task.taskId) + '</code></td>'
+                    + '<td>' + escapeHtml(task.userId) + '</td>'
+                    + '<td style="max-width:260px;overflow-wrap:anywhere;">' + escapeHtml(task.request) + '</td>'
+                    + '<td>' + escapeHtml(task.status) + (task.error ? '<br><span class="err">' + escapeHtml(task.error.code || task.error.message || '') + '</span>' : '') + '</td>'
+                    + '<td>' + escapeHtml(task.providerId || '—') + '</td>'
+                    + '<td>' + escapeHtml(task.verificationStatus || '—') + '</td>'
+                    + '<td>' + escapeHtml(task.settlementStatus || '—') + '</td>'
+                    + '<td>' + escapeHtml(task.updatedAt ? new Date(task.updatedAt).toLocaleString() : '—') + '</td>'
+                    + '<td style="white-space:nowrap;">'
+                    + '<button type="button" class="secondary" data-task-log="' + escapeHtml(task.taskId) + '">日志</button> '
+                    + (running ? '<button type="button" class="secondary" data-task-cancel="' + escapeHtml(task.taskId) + '">取消</button> ' : '')
+                    + '<button type="button" class="secondary" data-task-retry="' + escapeHtml(task.taskId) + '">重试</button>'
+                    + '</td></tr>';
+            });
+            document.getElementById('taskTableBody').innerHTML = rows.join('')
+                || '<tr><td colspan="9">暂无任务</td></tr>';
+        }
+
+        async function showTaskLog(taskId) {
+            const box = document.getElementById('taskLogBox');
+            box.classList.remove('hidden');
+            box.textContent = '加载中…';
+            const [detail, events] = await Promise.all([
+                adminFetch('/admin/api/tasks/' + encodeURIComponent(taskId)),
+                adminFetch('/admin/api/tasks/' + encodeURIComponent(taskId) + '/events'),
+            ]);
+            const lines = (events.events || []).map((ev) =>
+                new Date(ev.timestamp).toLocaleString() + '  ' + ev.event + '  ' + (ev.message || ''));
+            box.textContent = taskId + '\n\n' + lines.join('\n')
+                + '\n\n--- steps ---\n' + JSON.stringify((detail.task && detail.task.steps) || [], null, 2);
+        }
+
+        document.getElementById('taskRefreshBtn')?.addEventListener('click', () => {
+            refreshTasks().catch((e) => alert(e.message));
+        });
+
+        document.getElementById('taskTableBody')?.addEventListener('click', async (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            try {
+                if (btn.dataset.taskLog) {
+                    await showTaskLog(btn.dataset.taskLog);
+                } else if (btn.dataset.taskCancel) {
+                    if (!confirm('取消任务 ' + btn.dataset.taskCancel + '？')) return;
+                    await adminFetch('/admin/api/tasks/' + encodeURIComponent(btn.dataset.taskCancel) + '/cancel', { method: 'POST' });
+                    await refreshTasks();
+                } else if (btn.dataset.taskRetry) {
+                    await adminFetch('/admin/api/tasks/' + encodeURIComponent(btn.dataset.taskRetry) + '/retry', { method: 'POST' });
+                    await refreshTasks();
+                }
+            } catch (err) {
+                alert(err.message || err);
+            }
+        });
 
         document.getElementById('tabWallet').addEventListener('click', () => {
             document.getElementById('tabWallet').classList.add('active');

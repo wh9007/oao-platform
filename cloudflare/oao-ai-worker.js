@@ -32,10 +32,13 @@ import { handleUserApi } from './user-api.js';
 import { handleAdminApi } from './admin-api.js';
 import { handleWebSearch } from './web-search-handler.js';
 import { handleDiscoveryApi } from './discovery-handler.js';
+import { handleTasksApi } from './tasks-handler.js';
+import { TaskRunner } from './task-runner.js';
+import { probe as probeAi } from './ai-gateway/index.js';
 import { createDiscoveryJob, runDiscoveryJob } from './discovery/engine.js';
 import { FALLBACK_NAV_CSV } from './nav-sites-fallback.js';
 
-export { MeetingRoom };
+export { MeetingRoom, TaskRunner };
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -114,6 +117,12 @@ async function handleWeChatConfig(env) {
   }));
 }
 
+const ANYTHINGLLM_PATH_PREFIXES = ['/api/v1/', '/api/ping', '/api/system', '/api/embed'];
+
+function isAnythingLlmPath(path) {
+  return ANYTHINGLLM_PATH_PREFIXES.some((prefix) => path === prefix || path.startsWith(prefix));
+}
+
 async function handleMeeting(request, env) {
   const url = new URL(request.url);
   const roomId = url.searchParams.get('room') || 'default';
@@ -163,7 +172,7 @@ async function handleGatewayHealth(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') return corsPreflight();
 
     const url = new URL(request.url);
@@ -179,6 +188,10 @@ export default {
 
     if (path.startsWith('/api/user/')) {
       return withCors(await handleUserApi(request, env, url, CORS));
+    }
+
+    if (path.startsWith('/api/tasks') || path.startsWith('/admin/api/tasks')) {
+      return withCors(await handleTasksApi(request, env, url, CORS, ctx));
     }
 
     if (path.startsWith('/api/discovery') || path.startsWith('/admin/api/discovery')) {
@@ -254,6 +267,12 @@ export default {
       return handleGatewayHealth(request, env);
     }
 
+    if (path === '/api/ai/health' && request.method === 'GET') {
+      return withCors(new Response(JSON.stringify(await probeAi(env)), {
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      }));
+    }
+
     if (path.startsWith('/glm/')) {
       if (path === '/glm/health' && request.method === 'GET') {
         return withCors(await handleGlmHealth(env, CORS));
@@ -271,15 +290,17 @@ export default {
       return withCors(new Response(JSON.stringify({
         service: 'OAO AI Worker',
         status: 'online',
-        glm: env.ZHIPU_API_KEY ? 'configured' : 'missing ZHIPU_API_KEY secret',
+        ai: {
+          ollama: env.OLLAMA_ORIGIN || null,
+          anythingllm: env.LOCAL_AI_ORIGIN || env.LLM_ORIGIN || null,
+          model: env.OLLAMA_MODEL || 'qwen2.5:7b',
+        },
         platform: env.DB ? 'd1_bound' : 'd1_missing',
-        model: env.ZHIPU_MODEL || 'glm-4.7-flash',
         endpoints: [
-          '/glm/health', '/glm/chat',
-          '/api/user/sync', '/api/user/me', '/api/user/meetings', '/api/user/translate',
-          '/admin/login', '/admin/api/stats', '/admin/api/users',
-          '/api/discovery/run', '/api/discovery/jobs/:id', '/admin/api/discovery/*',
-          '/web-search', '/nav-sites', '/ollama/*', '/api/*', '/meeting', '/auth/wechat/config',
+          '/api/ai/health', '/api/tasks', '/api/user/sync', '/api/user/me',
+          '/admin/login', '/admin/api/stats', '/admin/api/users', '/admin/api/tasks',
+          '/api/discovery/run', '/admin/api/discovery/*',
+          '/web-search', '/nav-sites', '/ollama/*', '/api/v1/*', '/meeting', '/auth/wechat/config',
         ],
       }), {
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
@@ -301,8 +322,10 @@ export default {
       return proxyHttp(request, origin, { stripPrefix: '/ollama' });
     }
 
+    // Only AnythingLLM's own API surface may reach the tunnel with the injected
+    // knowledge-base credential; anything else must not borrow that key.
     const llmOrigin = env.LOCAL_AI_ORIGIN || env.LLM_ORIGIN;
-    if (llmOrigin) {
+    if (llmOrigin && isAnythingLlmPath(path)) {
       return proxyHttp(request, llmOrigin, {
         injectAuth: env.ANYTHINGLLM_API_KEY || '',
       });
@@ -311,15 +334,16 @@ export default {
     return withCors(new Response(JSON.stringify({
       service: 'OAO AI Worker',
       status: 'online',
-      glm: env.ZHIPU_API_KEY ? 'configured' : 'missing ZHIPU_API_KEY secret',
+      ai: {
+        ollama: env.OLLAMA_ORIGIN || null,
+        anythingllm: env.LOCAL_AI_ORIGIN || env.LLM_ORIGIN || null,
+        model: env.OLLAMA_MODEL || 'qwen2.5:7b',
+      },
       platform: env.DB ? 'd1_bound' : 'd1_missing',
-      model: env.ZHIPU_MODEL || 'glm-4.7-flash',
       endpoints: [
-        '/glm/health', '/glm/chat',
-        '/api/user/sync', '/api/user/me', '/api/user/meetings', '/api/user/translate',
-        '/admin/login', '/admin/api/stats', '/admin/api/users',
-        '/api/discovery/run', '/api/discovery/jobs/:id', '/admin/api/discovery/*',
-        '/web-search', '/nav-sites', '/ollama/*', '/api/*', '/meeting', '/auth/wechat/config',
+        '/api/ai/health', '/api/tasks', '/api/user/sync', '/api/user/me',
+        '/admin/login', '/admin/api/stats', '/admin/api/users', '/admin/api/tasks',
+        '/web-search', '/nav-sites', '/ollama/*', '/api/v1/*', '/meeting',
       ],
     }), {
       headers: { 'Content-Type': 'application/json; charset=utf-8' },

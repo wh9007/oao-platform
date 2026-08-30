@@ -37,7 +37,7 @@ const lastRunByIp = new Map();
 
 async function requireAdmin(request, env) {
   const token = getBearerToken(request);
-  const secret = env.OAO_ADMIN_JWT_SECRET || env.OAO_JWT_SECRET || 'oao-admin-dev-jwt-secret';
+  const secret = String(env.OAO_ADMIN_JWT_SECRET || env.OAO_JWT_SECRET || '').trim();
   if (!token || !secret) return null;
   const payload = await verifyJwt(token, secret);
   if (!payload?.role || payload.role !== 'admin') return null;

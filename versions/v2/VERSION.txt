@@ -1,0 +1,4 @@
+﻿version=v2
+created=2026-08-30T19:56:27+08:00
+immutable=true
+note=Frozen snapshot. versions/v1 must never be overwritten.
