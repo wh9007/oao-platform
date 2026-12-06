@@ -85,20 +85,33 @@
     return "system";
   }
 
+  function updateThemeColorMeta(mode) {
+    var meta = document.getElementById("theme-color-dynamic");
+    if (!meta) return;
+    var resolved = mode;
+    if (mode === "system") {
+      resolved = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    meta.setAttribute("content", resolved === "dark" ? "#0a0a0a" : "#f7f6f3");
+  }
+
   function applyTheme(mode) {
     var next = mode === "light" || mode === "dark" ? mode : "system";
     state.theme = next;
+    html.classList.remove("theme-light", "theme-dark");
     if (next === "system") {
       html.removeAttribute("data-theme");
       html.style.colorScheme = "";
     } else {
       html.setAttribute("data-theme", next);
+      html.classList.add(next === "dark" ? "theme-dark" : "theme-light");
       html.style.colorScheme = next;
     }
     themeButtons.forEach(function (btn) {
       btn.setAttribute("aria-pressed", btn.getAttribute("data-set-theme") === next ? "true" : "false");
     });
     try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+    updateThemeColorMeta(next);
   }
 
   /* —— Wallet / EIP-1193 —— */
@@ -382,25 +395,62 @@
       name: name,
       arguments: { input: input },
     });
-    if (!result || !result.content || !result.content.length) {
-      throw new Error("empty_result");
+    if (!result) {
+      throw new Error(t("服务无响应。", "Empty response from scanner."));
     }
-    var text = result.content[0].text;
-    if (typeof text !== "string") throw new Error("bad_content");
+    if (result.isError) {
+      var errText = "";
+      try {
+        if (result.content && result.content[0] && result.content[0].text) errText = result.content[0].text;
+      } catch (e) {}
+      throw new Error(errText || t("扫描工具返回错误。", "Scanner tool returned an error."));
+    }
+    if (!result.content || !result.content.length) {
+      throw new Error(t("扫描结果为空。", "Empty scan result."));
+    }
+    var payload = result.content[0].text;
+    if (typeof payload !== "string" || !payload.trim()) {
+      throw new Error(t("扫描结果无法解析。", "Unreadable scan payload."));
+    }
     try {
-      return JSON.parse(text);
+      return JSON.parse(payload);
     } catch (e) {
-      throw new Error("parse_failed");
+      throw new Error(t("扫描结果不是有效 JSON。", "Scan result was not valid JSON."));
     }
   }
 
   function formatEth(v) {
-    if (v == null || v === "") return "—";
+    if (v == null || v === "") return null;
     var n = Number(v);
-    if (!Number.isFinite(n)) return String(v);
+    if (!Number.isFinite(n)) return null;
     if (n === 0) return "0 ETH";
     if (n < 0.0001) return n.toExponential(2) + " ETH";
     return n.toFixed(n < 1 ? 5 : 4) + " ETH";
+  }
+
+  function humanizeUpstream(status) {
+    if (!status || status === "ok") return "";
+    var s = String(status);
+    if (/402/.test(s) || /Credit limit/i.test(s) || /额度/.test(s)) {
+      return t("数据源额度不足", "Upstream quota exhausted");
+    }
+    if (/429/.test(s) || /rate limit/i.test(s) || /Max calls/i.test(s)) {
+      return t("上游限流", "Upstream rate-limited");
+    }
+    if (/NOTOK/i.test(s)) {
+      return t("上游限流", "Upstream rate-limited");
+    }
+    if (/not_configured|not_available/i.test(s)) {
+      return t("暂未配置", "Not configured");
+    }
+    return t("暂不可用", "Temporarily unavailable");
+  }
+
+  function metricUnavailable(reason) {
+    return (
+      '<span class="metric__value metric__value--na">' + escapeHtml(t("暂不可用", "Unavailable")) + "</span>" +
+      (reason ? '<span class="metric__hint">' + escapeHtml(reason) + "</span>" : "")
+    );
   }
 
   function formatDate(iso) {
@@ -467,11 +517,19 @@
       );
     }).join("");
 
-    var nftValue = nft.nftCount == null
-      ? t("暂不可用", "Unavailable")
-      : String(nft.nftCount);
-    var nftNote = nft.status && nft.nftCount == null
-      ? '<p class="empty-note">' + escapeHtml(t("NFT 持仓数据源暂不可用（上游限制）。", "NFT holdings source unavailable (upstream limit).")) + "</p>"
+    var dataStatus = data.dataStatus || (coverage.details || {});
+    var ethStatus = dataStatus.ethereumBalance || (coverage.details && coverage.details.ethereumBalance) || "";
+    var ethFormatted = formatEth(wallet.ethBalance);
+    var ethMetric = ethFormatted
+      ? '<span class="metric__value">' + escapeHtml(ethFormatted) + "</span>"
+      : metricUnavailable(humanizeUpstream(ethStatus) || t("上游限流 / 暂不可用", "Rate-limited / unavailable"));
+
+    var nftReason = humanizeUpstream(nft.status || dataStatus.nftHoldings || (coverage.details && coverage.details.nftHoldings) || "");
+    var nftMetric = nft.nftCount == null
+      ? metricUnavailable(nftReason || t("数据源额度不足", "Upstream quota exhausted"))
+      : '<span class="metric__value">' + escapeHtml(String(nft.nftCount)) + "</span>";
+    var nftNote = nft.nftCount == null
+      ? '<p class="empty-note">' + escapeHtml(t("NFT 持仓暂不可用", "NFT holdings unavailable") + (nftReason ? "（" + nftReason + "）" : "。")) + "</p>"
       : "";
 
     var transfers = (activity.recentERC20Transfers || []).slice(0, 8).map(function (tx) {
@@ -514,7 +572,7 @@
           "</div>" +
         "</div>" +
         '<div class="metric-grid">' +
-          '<div class="metric"><span class="metric__label">ETH</span><span class="metric__value">' + escapeHtml(formatEth(wallet.ethBalance)) + "</span></div>" +
+          '<div class="metric"><span class="metric__label">ETH</span>' + ethMetric + "</div>" +
           '<div class="metric"><span class="metric__label">' + escapeHtml(t("钱包年龄", "Wallet age")) + '</span><span class="metric__value">' + escapeHtml(wallet.walletAgeYears != null ? wallet.walletAgeYears + "y" : "—") + "</span></div>" +
           '<div class="metric"><span class="metric__label">' + escapeHtml(t("活跃分", "Activity")) + '</span><span class="metric__value">' + escapeHtml(String(assessment.activityScore != null ? assessment.activityScore : "—")) + "</span></div>" +
           '<div class="metric"><span class="metric__label">' + escapeHtml(t("风险分", "Risk")) + '</span><span class="metric__value">' + escapeHtml(String(assessment.riskScore != null ? assessment.riskScore : "—")) + "</span></div>" +
@@ -522,7 +580,7 @@
         '<div class="metric-grid">' +
           '<div class="metric"><span class="metric__label">' + escapeHtml(t("首笔交易", "First tx")) + '</span><span class="metric__value">' + escapeHtml(formatDate(wallet.firstTransaction)) + "</span></div>" +
           '<div class="metric"><span class="metric__label">' + escapeHtml(t("最近交易", "Latest tx")) + '</span><span class="metric__value">' + escapeHtml(formatDate(wallet.latestTransaction)) + "</span></div>" +
-          '<div class="metric"><span class="metric__label">NFT</span><span class="metric__value">' + escapeHtml(nftValue) + "</span></div>" +
+          '<div class="metric"><span class="metric__label">NFT</span>' + nftMetric + "</div>" +
           '<div class="metric"><span class="metric__label">' + escapeHtml(t("数据覆盖", "Coverage")) + '</span><span class="metric__value">' + escapeHtml(String(covPct)) + "</span></div>" +
         "</div>" +
         nftNote +
@@ -580,43 +638,105 @@
     });
   }
 
-  async function runScan(rawInput) {
+  var scanTimer = null;
+  var scanStartedAt = 0;
+
+  function setSubmitLabel(busy) {
+    var label = document.getElementById("scanner-submit-label");
+    var submit = document.getElementById("scanner-submit");
+    if (submit) submit.disabled = !!busy;
+    if (!label) return;
+    if (busy) {
+      label.removeAttribute("data-i18n");
+      label.textContent = t("扫描中", "Scanning");
+    } else {
+      label.setAttribute("data-i18n", "");
+      label.setAttribute("data-zh", "扫描");
+      label.setAttribute("data-en", "Scan");
+      label.textContent = t("扫描", "Scan");
+    }
+  }
+
+  function showScanStatus(input) {
     var status = document.getElementById("scanner-status");
+    var textEl = document.getElementById("scanner-status-text");
+    var elapsedEl = document.getElementById("scanner-status-elapsed");
+    if (!status) return;
+    status.hidden = false;
+    if (textEl) {
+      textEl.textContent = t("正在扫描 " + input + "…", "Scanning " + input + "…");
+    }
+    scanStartedAt = Date.now();
+    function tick() {
+      if (!elapsedEl) return;
+      var sec = Math.floor((Date.now() - scanStartedAt) / 1000);
+      elapsedEl.textContent = sec + "s";
+    }
+    tick();
+    if (scanTimer) clearInterval(scanTimer);
+    scanTimer = setInterval(tick, 1000);
+  }
+
+  function hideScanStatus() {
+    var status = document.getElementById("scanner-status");
+    if (scanTimer) {
+      clearInterval(scanTimer);
+      scanTimer = null;
+    }
+    if (status) status.hidden = true;
+  }
+
+  function showScanError(msg, retryInput) {
+    var error = document.getElementById("scanner-error");
+    if (!error) return;
+    error.hidden = false;
+    error.innerHTML =
+      '<p class="scanner-error__msg">' + escapeHtml(msg) + "</p>" +
+      '<button type="button" class="btn btn--ghost scanner-error__retry" id="scanner-retry">' +
+        escapeHtml(t("重试", "Retry")) +
+      "</button>";
+    var retry = document.getElementById("scanner-retry");
+    if (retry) {
+      retry.addEventListener("click", function () {
+        runScan(retryInput || state.lastScanInput || "");
+      });
+    }
+  }
+
+  async function runScan(rawInput) {
     var error = document.getElementById("scanner-error");
     var report = document.getElementById("scanner-report");
-    var submit = document.getElementById("scanner-submit");
     var input = (rawInput || "").trim();
     if (!input) {
+      hideScanStatus();
+      setSubmitLabel(false);
       if (error) {
         error.hidden = false;
-        error.textContent = t("请输入 ENS 名称或 0x 地址。", "Enter an ENS name or 0x address.");
+        error.innerHTML = '<p class="scanner-error__msg">' + escapeHtml(t("请输入 ENS 名称或 0x 地址。", "Enter an ENS name or 0x address.")) + "</p>";
       }
       return;
     }
-    if (error) { error.hidden = true; error.textContent = ""; }
+    if (error) { error.hidden = true; error.innerHTML = ""; }
     if (report) { report.hidden = true; report.innerHTML = ""; }
-    if (status) {
-      status.hidden = false;
-      status.textContent = t("正在扫描，可能需要数十秒…", "Scanning — this may take tens of seconds…");
-    }
-    if (submit) submit.disabled = true;
     state.lastScanInput = input;
+    showScanStatus(input);
+    setSubmitLabel(true);
 
     try {
       var data = await callTool("analyze_ens", input);
-      if (status) status.hidden = true;
+      hideScanStatus();
       renderReport(data);
     } catch (err) {
-      if (status) status.hidden = true;
-      if (error) {
-        error.hidden = false;
-        var msg = err && err.name === "AbortError"
-          ? t("扫描超时，请稍后重试。", "Scan timed out. Please try again.")
-          : t("扫描失败：", "Scan failed: ") + (err && err.message ? err.message : String(err));
-        error.textContent = msg;
+      hideScanStatus();
+      var msg;
+      if (err && err.name === "AbortError") {
+        msg = t("扫描超时（超过 90 秒）。请稍后重试。", "Scan timed out (over 90s). Please try again.");
+      } else {
+        msg = t("扫描失败：", "Scan failed: ") + (err && err.message ? err.message : String(err));
       }
+      showScanError(msg, input);
     } finally {
-      if (submit) submit.disabled = false;
+      setSubmitLabel(false);
     }
   }
 
@@ -624,15 +744,45 @@
   applyTheme(getPreferredTheme());
   applyLang(getPreferredLang());
 
-  langButtons.forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      applyLang(btn.getAttribute("data-set-lang"));
+  // Inline boot script may already own theme/lang clicks via __oaoThemeBound.
+  if (window.__oaoThemeBound) {
+    window.__oaoApplyTheme = applyTheme;
+    var prevLang = window.__oaoApplyLang;
+    window.__oaoApplyLang = function (lang) {
+      applyLang(lang);
+      if (typeof prevLang === "function" && prevLang !== applyLang) {
+        // keep inline DOM updates if ever diverged; applyLang already covers i18n
+      }
+    };
+  } else {
+    langButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        applyLang(btn.getAttribute("data-set-lang"));
+      });
     });
-  });
-  themeButtons.forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      applyTheme(btn.getAttribute("data-set-theme"));
+    themeButtons.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        applyTheme(btn.getAttribute("data-set-theme"));
+      });
     });
+    window.__oaoThemeBound = true;
+  }
+
+  // Sync state when the inline boot script handles theme/lang clicks.
+  document.addEventListener("click", function (e) {
+    var themeBtn = e.target && e.target.closest && e.target.closest("[data-set-theme]");
+    var langBtn = e.target && e.target.closest && e.target.closest("[data-set-lang]");
+    if (!themeBtn && !langBtn) return;
+    setTimeout(function () {
+      if (themeBtn) {
+        var mode = html.getAttribute("data-theme");
+        state.theme = mode === "light" || mode === "dark" ? mode : "system";
+      }
+      if (langBtn) {
+        state.lang = html.dataset.lang === "en" ? "en" : "zh";
+        refreshWalletLabels();
+      }
+    }, 0);
   });
 
   function onScroll() {

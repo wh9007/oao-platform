@@ -13,20 +13,119 @@
   <meta property="og:url" content="https://wh9007.github.io/oao-platform/">
   <meta name="twitter:card" content="summary">
   <title data-i18n data-zh="OAO · oao.eth — Web3 原生身份" data-en="OAO · oao.eth — Web3-native identity">OAO · oao.eth — Web3 原生身份</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/styles.css?v=20261207a">
+  <meta name="theme-color" id="theme-color-dynamic" content="#f7f6f3">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23121212'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' font-family='Georgia,serif' font-size='28' fill='%23f7f6f3'%3EO%3C/text%3E%3C/svg%3E">
   <script>
     (function () {
-      try {
-        var t = localStorage.getItem("oao-theme");
-        if (t === "light" || t === "dark") {
-          document.documentElement.setAttribute("data-theme", t);
-          document.documentElement.style.colorScheme = t;
+      var THEME_KEY = "oao-theme";
+      var LANG_KEY = "oao-lang";
+      var html = document.documentElement;
+
+      function readTheme() {
+        try {
+          var t = localStorage.getItem(THEME_KEY);
+          if (t === "light" || t === "dark" || t === "system") return t;
+        } catch (e) {}
+        return "system";
+      }
+
+      function updateThemeColor(mode) {
+        var meta = document.getElementById("theme-color-dynamic");
+        if (!meta) return;
+        var resolved = mode;
+        if (mode === "system") {
+          resolved = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         }
-      } catch (e) {}
+        meta.setAttribute("content", resolved === "dark" ? "#0a0a0a" : "#f7f6f3");
+      }
+
+      function applyTheme(mode) {
+        var next = mode === "light" || mode === "dark" ? mode : "system";
+        html.classList.remove("theme-light", "theme-dark");
+        if (next === "system") {
+          html.removeAttribute("data-theme");
+          html.style.colorScheme = "";
+        } else {
+          html.setAttribute("data-theme", next);
+          html.classList.add(next === "dark" ? "theme-dark" : "theme-light");
+          html.style.colorScheme = next;
+        }
+        document.querySelectorAll("[data-set-theme]").forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-set-theme") === next ? "true" : "false");
+        });
+        try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+        updateThemeColor(next);
+        return next;
+      }
+
+      function applyLang(lang) {
+        var next = lang === "en" ? "en" : "zh";
+        html.lang = next === "zh" ? "zh-CN" : "en";
+        html.dataset.lang = next;
+        document.querySelectorAll("[data-i18n]").forEach(function (el) {
+          var value = el.getAttribute("data-" + next);
+          if (value == null) return;
+          if (el.tagName === "TITLE") document.title = value;
+          else el.textContent = value;
+        });
+        document.querySelectorAll("[data-i18n-aria]").forEach(function (el) {
+          var value = el.getAttribute("data-aria-" + next);
+          if (value != null) el.setAttribute("aria-label", value);
+        });
+        document.querySelectorAll("[data-set-lang]").forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-set-lang") === next ? "true" : "false");
+        });
+        try { localStorage.setItem(LANG_KEY, next); } catch (e) {}
+        return next;
+      }
+
+      function readLang() {
+        try {
+          var l = localStorage.getItem(LANG_KEY);
+          if (l === "zh" || l === "en") return l;
+        } catch (e) {}
+        return "zh";
+      }
+
+      // Apply theme ASAP (before paint/CSS finish) to avoid flash
+      applyTheme(readTheme());
+
+      function bind() {
+        if (window.__oaoThemeBound) return;
+        window.__oaoThemeBound = true;
+        applyTheme(readTheme());
+        applyLang(readLang());
+        document.addEventListener("click", function (e) {
+          var themeBtn = e.target && e.target.closest && e.target.closest("[data-set-theme]");
+          if (themeBtn) {
+            e.preventDefault();
+            applyTheme(themeBtn.getAttribute("data-set-theme"));
+            return;
+          }
+          var langBtn = e.target && e.target.closest && e.target.closest("[data-set-lang]");
+          if (langBtn) {
+            e.preventDefault();
+            applyLang(langBtn.getAttribute("data-set-lang"));
+          }
+        });
+        if (window.matchMedia) {
+          try {
+            window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
+              var cur = readTheme();
+              if (cur === "system") updateThemeColor("system");
+            });
+          } catch (e) {}
+        }
+        window.__oaoApplyTheme = applyTheme;
+        window.__oaoApplyLang = applyLang;
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bind);
+      } else {
+        bind();
+      }
     })();
   </script>
 </head>
@@ -170,26 +269,30 @@
           </p>
         </header>
 
-        <div class="scanner-panel reveal">
+        <div class="scanner-panel is-in">
           <form class="scanner-form" id="scanner-form" autocomplete="off">
             <div class="field">
               <label for="scanner-input" data-i18n data-zh="ENS 或地址" data-en="ENS or address">ENS 或地址</label>
               <input class="field__control" id="scanner-input" name="input" type="text"
-                     placeholder="oao.eth" spellcheck="false" inputmode="text" maxlength="128">
+                     value="oao.eth" placeholder="oao.eth / 0x…" spellcheck="false" inputmode="text" maxlength="128" autocomplete="off">
             </div>
             <button type="submit" class="btn btn--primary" id="scanner-submit">
-              <span data-i18n data-zh="扫描" data-en="Scan">扫描</span>
+              <span id="scanner-submit-label" data-i18n data-zh="扫描" data-en="Scan">扫描</span>
             </button>
           </form>
           <p class="scanner-attr">
             <span data-i18n
-              data-zh="由 OAO ENS Identity Scanner（MCP）提供。"
-              data-en="Powered by the OAO ENS Identity Scanner (MCP).">由 OAO ENS Identity Scanner（MCP）提供。</span>
+              data-zh="由 OAO ENS Identity Scanner（MCP）提供。扫描可能需要数秒到一分钟。"
+              data-en="Powered by the OAO ENS Identity Scanner (MCP). A scan may take seconds to a minute.">由 OAO ENS Identity Scanner（MCP）提供。扫描可能需要数秒到一分钟。</span>
             <a href="https://8004scan.io/agents/ethereum/24174" target="_blank" rel="noopener noreferrer"
                data-i18n data-zh="查看官方 Agent 页" data-en="Official agent page">查看官方 Agent 页</a>
           </p>
-          <div class="scanner-status" id="scanner-status" hidden></div>
-          <div class="scanner-error" id="scanner-error" hidden></div>
+          <div class="scanner-status" id="scanner-status" hidden role="status" aria-live="polite">
+            <span class="scanner-status__spinner" aria-hidden="true"></span>
+            <span class="scanner-status__text" id="scanner-status-text"></span>
+            <span class="scanner-status__elapsed" id="scanner-status-elapsed"></span>
+          </div>
+          <div class="scanner-error" id="scanner-error" hidden role="alert"></div>
           <div class="scanner-report" id="scanner-report" hidden></div>
         </div>
       </div>
@@ -404,6 +507,6 @@
     </div>
   </footer>
 
-  <script src="./js/main.js" defer></script>
+  <script src="./js/main.js?v=20261207a" defer></script>
 </body>
 </html>
