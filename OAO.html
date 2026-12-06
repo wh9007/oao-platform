@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#050505">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
   <meta name="description" content="OAO — 一个扎根于 ENS、并在 Decentraland 中演进的 Web3 原生身份品牌。oao.eth · oao.dcl.eth">
   <meta property="og:title" content="OAO · oao.eth">
   <meta property="og:description" content="一个扎根于 ENS、并在 Decentraland 中演进的 Web3 原生身份品牌。">
@@ -14,13 +15,30 @@
   <title data-i18n data-zh="OAO · oao.eth — Web3 原生身份" data-en="OAO · oao.eth — Web3-native identity">OAO · oao.eth — Web3 原生身份</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./css/styles.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23050505'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' font-family='Georgia,serif' font-size='28' fill='%23f4f4f1'%3EO%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23121212'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' font-family='Georgia,serif' font-size='28' fill='%23f7f6f3'%3EO%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("oao-theme");
+        if (t === "light" || t === "dark") {
+          document.documentElement.setAttribute("data-theme", t);
+          document.documentElement.style.colorScheme = t;
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
-  <div class="atmosphere" aria-hidden="true"></div>
   <a class="skip-link" href="#main" data-i18n data-zh="跳到主要内容" data-en="Skip to content">跳到主要内容</a>
+  <noscript>
+    <p class="noscript-note" data-i18n
+      data-zh="浏览与跳转无需 JavaScript。钱包登录与身份扫描需要启用脚本。"
+      data-en="Browsing and jumping work without JavaScript. Wallet login and the identity scanner need scripts enabled.">
+      浏览与跳转无需 JavaScript。钱包登录与身份扫描需要启用脚本。
+    </p>
+  </noscript>
 
   <header class="topbar">
     <div class="shell topbar__inner">
@@ -32,16 +50,24 @@
 
       <nav class="nav" aria-label="Primary">
         <a href="#enter" data-i18n data-zh="进入" data-en="Enter">进入</a>
+        <a href="#scanner" data-i18n data-zh="扫描" data-en="Scan">扫描</a>
         <a href="#space" data-i18n data-zh="空间" data-en="Space">空间</a>
         <a href="#about" data-i18n data-zh="关于" data-en="About">关于</a>
       </nav>
 
       <div class="topbar__right">
-        <div class="lang" role="group" aria-label="Language">
-          <button type="button" class="lang__btn" data-set-lang="zh" aria-pressed="true">中文</button>
-          <button type="button" class="lang__btn" data-set-lang="en" aria-pressed="false">EN</button>
+        <div class="seg" role="group" aria-label="Theme" data-i18n-aria data-aria-zh="主题" data-aria-en="Theme">
+          <button type="button" class="seg__btn" data-set-theme="system" aria-pressed="true" title="System" data-i18n data-zh="系统" data-en="Auto">系统</button>
+          <button type="button" class="seg__btn" data-set-theme="light" aria-pressed="false" title="Light" data-i18n data-zh="浅色" data-en="Light">浅色</button>
+          <button type="button" class="seg__btn" data-set-theme="dark" aria-pressed="false" title="Dark" data-i18n data-zh="深色" data-en="Dark">深色</button>
         </div>
-        <a class="topbar__cta"
+        <div class="seg" role="group" aria-label="Language">
+          <button type="button" class="seg__btn" data-set-lang="zh" aria-pressed="true">中文</button>
+          <button type="button" class="seg__btn" data-set-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <button type="button" class="btn btn--soft wallet-btn" id="wallet-btn"
+          data-i18n data-zh="连接钱包" data-en="Connect wallet">连接钱包</button>
+        <a class="btn btn--primary topbar__cta"
            href="https://decentraland.org/jump?realm=oao.dcl.eth&position=94,41"
            target="_blank" rel="noopener noreferrer"
            data-i18n data-zh="进入空间" data-en="Enter space">进入空间</a>
@@ -50,29 +76,24 @@
   </header>
 
   <main id="main">
-    <!-- Hero -->
-    <section class="hero">
+    <section class="hero" id="identity">
       <div class="shell hero__grid">
         <div class="hero__copy">
           <p class="eyebrow reveal">
             <span class="eyebrow__code">01</span>
             <span data-i18n data-zh="身份入口" data-en="Identity entrance">身份入口</span>
           </p>
-
           <h1 class="hero__wordmark reveal">OAO</h1>
-
           <p class="hero__positioning reveal" data-i18n
             data-zh="一个扎根于 ENS、并在 Decentraland 中演进的 Web3 原生身份品牌。"
             data-en="A Web3-native identity brand rooted in ENS and evolving in Decentraland.">
             一个扎根于 ENS、并在 Decentraland 中演进的 Web3 原生身份品牌。
           </p>
-
           <p class="hero__lead reveal" data-i18n
-            data-zh="网页是第一层；Decentraland 是第二层。从这里进入 oao.dcl.eth，再通过空间内导航抵达不同场所。"
-            data-en="This page is the first layer; Decentraland is the second. Enter oao.dcl.eth from here, then use in-world navigation to reach different places.">
-            网页是第一层；Decentraland 是第二层。从这里进入 oao.dcl.eth，再通过空间内导航抵达不同场所。
+            data-zh="网页是第一层；Decentraland 是第二层。可先连接钱包登录，或直接进入 oao.dcl.eth——登录不是门槛。"
+            data-en="This page is the first layer; Decentraland is the second. Connect a wallet to log in, or jump straight into oao.dcl.eth—login is optional.">
+            网页是第一层；Decentraland 是第二层。可先连接钱包登录，或直接进入 oao.dcl.eth——登录不是门槛。
           </p>
-
           <div class="hero__actions reveal">
             <a class="btn btn--primary"
                href="https://decentraland.org/jump?realm=oao.dcl.eth&position=94,41"
@@ -80,13 +101,40 @@
               <span data-i18n data-zh="进入 Decentraland" data-en="Enter Decentraland">进入 Decentraland</span>
               <span class="btn__glyph" aria-hidden="true">↗</span>
             </a>
-            <a class="btn btn--ghost" href="#enter">
-              <span data-i18n data-zh="全部入口" data-en="All entrances">全部入口</span>
+            <a class="btn btn--ghost" href="#scanner">
+              <span data-i18n data-zh="ENS 身份扫描" data-en="ENS identity scan">ENS 身份扫描</span>
             </a>
           </div>
         </div>
 
-        <aside class="hero__aside reveal" aria-label="Identity facts">
+        <aside class="identity-card reveal" aria-label="Wallet login">
+          <h2 class="identity-card__title" data-i18n data-zh="钱包登录" data-en="Wallet login">钱包登录</h2>
+          <p class="identity-card__desc" data-i18n
+            data-zh="连接注入式钱包并签名一条登录消息。不消耗 gas，不授权转账。浏览与跳转无需登录。"
+            data-en="Connect an injected wallet and sign a login message. No gas, no spending approval. Browsing and jumping do not require login.">
+            连接注入式钱包并签名一条登录消息。不消耗 gas，不授权转账。浏览与跳转无需登录。
+          </p>
+          <div class="identity-card__row">
+            <button type="button" class="btn btn--primary" id="wallet-btn-card"
+              data-i18n data-zh="连接并登录" data-en="Connect &amp; log in">连接并登录</button>
+            <button type="button" class="btn btn--ghost" id="wallet-disconnect" hidden
+              data-i18n data-zh="断开" data-en="Disconnect">断开</button>
+            <span class="identity-card__status" id="wallet-status"
+              data-i18n data-zh="未连接" data-en="Not connected">未连接</span>
+          </div>
+          <p class="wallet-help" id="wallet-help" data-i18n
+            data-zh="桌面请安装 MetaMask 等浏览器扩展；手机请用钱包内置浏览器打开本页。暂不支持无注入钱包的 WalletConnect。"
+            data-en="On desktop, install a browser extension wallet such as MetaMask. On mobile, open this page in your wallet’s built-in browser. WalletConnect without a project ID is not included.">
+            桌面请安装 MetaMask 等浏览器扩展；手机请用钱包内置浏览器打开本页。暂不支持无注入钱包的 WalletConnect。
+          </p>
+          <p class="wallet-error" id="wallet-error" hidden></p>
+          <div class="login-count" id="login-count">
+            <span class="login-count__pending" id="login-count-pending"
+              data-i18n data-zh="登录计数即将开启" data-en="Login count coming online">登录计数即将开启</span>
+            <span class="login-count__value" id="login-count-value" hidden>0</span>
+            <span class="login-count__label" id="login-count-label" hidden
+              data-i18n data-zh="人已完成签名登录" data-en="unique signed logins">人已完成签名登录</span>
+          </div>
           <dl class="facts">
             <div class="facts__row">
               <dt>ENS</dt>
@@ -97,10 +145,6 @@
               <dd>oao.dcl.eth</dd>
             </div>
             <div class="facts__row">
-              <dt data-i18n data-zh="路径" data-en="Path">路径</dt>
-              <dd data-i18n data-zh="网页 → 世界" data-en="Web → World">网页 → 世界</dd>
-            </div>
-            <div class="facts__row">
               <dt>X</dt>
               <dd>@OAOETH</dd>
             </div>
@@ -109,17 +153,56 @@
       </div>
     </section>
 
-    <!-- Entrances -->
-    <section id="enter" class="block">
+    <section id="scanner" class="block block--ruled">
       <div class="shell">
         <header class="block__head reveal">
           <p class="eyebrow">
             <span class="eyebrow__code">02</span>
-            <span data-i18n data-zh="入口" data-en="Entrances">入口</span>
+            <span data-i18n data-zh="身份扫描" data-en="Identity scanner">身份扫描</span>
           </p>
           <h2 class="block__title" data-i18n
-            data-zh="从这里出发"
-            data-en="Start from here">从这里出发</h2>
+            data-zh="OAO ENS 身份扫描仪"
+            data-en="OAO ENS Identity Scanner">OAO ENS 身份扫描仪</h2>
+          <p class="block__desc" data-i18n
+            data-zh="输入 ENS 或以太坊地址，调用链上分析 MCP，生成启发式身份与活跃报告。不是安全审计。"
+            data-en="Enter an ENS name or Ethereum address. Calls the on-chain analysis MCP for a heuristic identity and activity report—not a security audit.">
+            输入 ENS 或以太坊地址，调用链上分析 MCP，生成启发式身份与活跃报告。不是安全审计。
+          </p>
+        </header>
+
+        <div class="scanner-panel reveal">
+          <form class="scanner-form" id="scanner-form" autocomplete="off">
+            <div class="field">
+              <label for="scanner-input" data-i18n data-zh="ENS 或地址" data-en="ENS or address">ENS 或地址</label>
+              <input class="field__control" id="scanner-input" name="input" type="text"
+                     placeholder="oao.eth" spellcheck="false" inputmode="text" maxlength="128">
+            </div>
+            <button type="submit" class="btn btn--primary" id="scanner-submit">
+              <span data-i18n data-zh="扫描" data-en="Scan">扫描</span>
+            </button>
+          </form>
+          <p class="scanner-attr">
+            <span data-i18n
+              data-zh="由 OAO ENS Identity Scanner（MCP）提供。"
+              data-en="Powered by the OAO ENS Identity Scanner (MCP).">由 OAO ENS Identity Scanner（MCP）提供。</span>
+            <a href="https://8004scan.io/agents/ethereum/24174" target="_blank" rel="noopener noreferrer"
+               data-i18n data-zh="查看官方 Agent 页" data-en="Official agent page">查看官方 Agent 页</a>
+          </p>
+          <div class="scanner-status" id="scanner-status" hidden></div>
+          <div class="scanner-error" id="scanner-error" hidden></div>
+          <div class="scanner-report" id="scanner-report" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="enter" class="block">
+      <div class="shell">
+        <header class="block__head reveal">
+          <p class="eyebrow">
+            <span class="eyebrow__code">03</span>
+            <span data-i18n data-zh="入口" data-en="Entrances">入口</span>
+          </p>
+          <h2 class="block__title" data-i18n data-zh="从这里出发" data-en="Start from here">从这里出发</h2>
           <p class="block__desc" data-i18n
             data-zh="主页只做一件事：把访客带到空间、身份与联系渠道。即使已安装客户端，这里仍是最省事的入口。"
             data-en="This page does one job: take visitors to the space, identity, and contact channels. Even with a client installed, this remains the easiest entrance.">
@@ -148,54 +231,50 @@
               <span class="rail__arrow" aria-hidden="true">↗</span>
             </a>
           </li>
-
           <li class="rail__item reveal">
-            <a class="rail__link"
-               href="https://app.ens.domains/oao.eth"
-               target="_blank" rel="noopener noreferrer">
+            <a class="rail__link" href="#scanner">
               <span class="rail__index">02</span>
+              <span class="rail__body">
+                <span class="rail__label" data-i18n data-zh="ENS 身份扫描" data-en="ENS identity scan">ENS 身份扫描</span>
+                <span class="rail__meta">MCP · analyze_ens</span>
+                <span class="rail__note" data-i18n
+                  data-zh="在本页调用 OAO ENS 身份扫描仪。"
+                  data-en="Run the OAO ENS Identity Scanner on this page.">
+                  在本页调用 OAO ENS 身份扫描仪。
+                </span>
+              </span>
+              <span class="rail__arrow" aria-hidden="true">↓</span>
+            </a>
+          </li>
+          <li class="rail__item reveal">
+            <a class="rail__link" href="https://app.ens.domains/oao.eth" target="_blank" rel="noopener noreferrer">
+              <span class="rail__index">03</span>
               <span class="rail__body">
                 <span class="rail__label" data-i18n data-zh="ENS 档案" data-en="ENS profile">ENS 档案</span>
                 <span class="rail__meta">oao.eth</span>
-                <span class="rail__note" data-i18n
-                  data-zh="链上身份与域名记录。"
-                  data-en="On-chain identity and name records.">
-                  链上身份与域名记录。
-                </span>
+                <span class="rail__note" data-i18n data-zh="链上身份与域名记录。" data-en="On-chain identity and name records.">链上身份与域名记录。</span>
               </span>
               <span class="rail__arrow" aria-hidden="true">↗</span>
             </a>
           </li>
-
           <li class="rail__item reveal">
-            <a class="rail__link"
-               href="https://x.com/OAOETH"
-               target="_blank" rel="noopener noreferrer">
-              <span class="rail__index">03</span>
+            <a class="rail__link" href="https://x.com/OAOETH" target="_blank" rel="noopener noreferrer">
+              <span class="rail__index">04</span>
               <span class="rail__body">
                 <span class="rail__label" data-i18n data-zh="X 动态" data-en="X timeline">X 动态</span>
                 <span class="rail__meta">@OAOETH</span>
-                <span class="rail__note" data-i18n
-                  data-zh="公开更新与建设过程。"
-                  data-en="Public updates and building in public.">
-                  公开更新与建设过程。
-                </span>
+                <span class="rail__note" data-i18n data-zh="公开更新与建设过程。" data-en="Public updates and building in public.">公开更新与建设过程。</span>
               </span>
               <span class="rail__arrow" aria-hidden="true">↗</span>
             </a>
           </li>
-
           <li class="rail__item reveal">
             <a class="rail__link" href="mailto:OAO.ETH@OUTLOOK.COM">
-              <span class="rail__index">04</span>
+              <span class="rail__index">05</span>
               <span class="rail__body">
                 <span class="rail__label" data-i18n data-zh="邮件" data-en="Email">邮件</span>
                 <span class="rail__meta">OAO.ETH@OUTLOOK.COM</span>
-                <span class="rail__note" data-i18n
-                  data-zh="合作与联系。"
-                  data-en="Collaboration and contact.">
-                  合作与联系。
-                </span>
+                <span class="rail__note" data-i18n data-zh="合作与联系。" data-en="Collaboration and contact.">合作与联系。</span>
               </span>
               <span class="rail__arrow" aria-hidden="true">↗</span>
             </a>
@@ -204,24 +283,20 @@
       </div>
     </section>
 
-    <!-- Space -->
     <section id="space" class="block block--ruled">
       <div class="shell space">
         <header class="block__head reveal">
           <p class="eyebrow">
-            <span class="eyebrow__code">03</span>
+            <span class="eyebrow__code">04</span>
             <span data-i18n data-zh="空间" data-en="Space">空间</span>
           </p>
-          <h2 class="block__title" data-i18n
-            data-zh="oao.dcl.eth"
-            data-en="oao.dcl.eth">oao.dcl.eth</h2>
+          <h2 class="block__title">oao.dcl.eth</h2>
           <p class="block__desc" data-i18n
             data-zh="第二层空间。已在 Decentraland 中落地实践，并持续迭代。"
             data-en="The second-layer space. Already practiced in Decentraland, and still evolving.">
             第二层空间。已在 Decentraland 中落地实践，并持续迭代。
           </p>
         </header>
-
         <div class="space__panel reveal">
           <div class="space__stats">
             <div class="stat">
@@ -234,7 +309,7 @@
             </div>
             <div class="stat">
               <span class="stat__value">Creator Hub</span>
-              <span class="stat__label" data-i18n data-zh="创建与部署" data-en="Create & deploy">创建与部署</span>
+              <span class="stat__label" data-i18n data-zh="创建与部署" data-en="Create &amp; deploy">创建与部署</span>
             </div>
           </div>
           <p class="space__copy" data-i18n
@@ -252,19 +327,17 @@
       </div>
     </section>
 
-    <!-- About -->
     <section id="about" class="block">
       <div class="shell about">
         <header class="block__head reveal">
           <p class="eyebrow">
-            <span class="eyebrow__code">04</span>
+            <span class="eyebrow__code">05</span>
             <span data-i18n data-zh="关于" data-en="About">关于</span>
           </p>
           <h2 class="block__title" data-i18n
             data-zh="诚实、克制、可持续"
             data-en="Honest, restrained, sustainable">诚实、克制、可持续</h2>
         </header>
-
         <div class="about__grid">
           <div class="about__copy reveal">
             <p data-i18n
@@ -273,12 +346,11 @@
               OAO 不是公司宣传页，也不是产品仪表盘。它是一份围绕 ENS 身份与 Decentraland 空间持续演进的公开入口：先让人进得去，再慢慢长出更多连接。
             </p>
             <p data-i18n
-              data-zh="域名保持 oao.eth 不变；站点以静态页面托管，尽量降低维护与 gas 负担。本版只做最该做的事：入口、空间说明、联系方式。"
-              data-en="The name stays oao.eth. The site is static to keep maintenance and gas light. This version only does what matters most: entrances, a short space note, and contact.">
-              域名保持 oao.eth 不变；站点以静态页面托管，尽量降低维护与 gas 负担。本版只做最该做的事：入口、空间说明、联系方式。
+              data-zh="域名保持 oao.eth 不变；站点以静态页面托管。本版提供可选钱包登录、真实登录计数，以及内嵌的 ENS 身份扫描。"
+              data-en="The name stays oao.eth. The site is static. This version adds optional wallet login, a real unique login count, and an in-page ENS identity scan.">
+              域名保持 oao.eth 不变；站点以静态页面托管。本版提供可选钱包登录、真实登录计数，以及内嵌的 ENS 身份扫描。
             </p>
           </div>
-
           <blockquote class="quote reveal">
             <p data-i18n
               data-zh="便捷、新颖、美观。最简洁，但是又最潮流。"
@@ -291,22 +363,15 @@
       </div>
     </section>
 
-    <!-- Closing CTA -->
     <section class="closing">
       <div class="shell closing__inner reveal">
         <div class="closing__copy">
           <p class="eyebrow">
-            <span class="eyebrow__code">05</span>
+            <span class="eyebrow__code">06</span>
             <span data-i18n data-zh="下一步" data-en="Next">下一步</span>
           </p>
-          <h2 data-i18n
-            data-zh="进入第二层空间"
-            data-en="Enter the second layer">进入第二层空间</h2>
-          <p data-i18n
-            data-zh="从网页到世界，一步即可。"
-            data-en="From web to world in one step.">
-            从网页到世界，一步即可。
-          </p>
+          <h2 data-i18n data-zh="进入第二层空间" data-en="Enter the second layer">进入第二层空间</h2>
+          <p data-i18n data-zh="从网页到世界，一步即可。" data-en="From web to world in one step.">从网页到世界，一步即可。</p>
         </div>
         <a class="btn btn--primary"
            href="https://decentraland.org/jump?realm=oao.dcl.eth&position=94,41"
@@ -327,6 +392,7 @@
       <nav class="footer__links" aria-label="Footer">
         <a href="https://decentraland.org/jump?realm=oao.dcl.eth&position=94,41" target="_blank" rel="noopener noreferrer">Decentraland</a>
         <a href="https://app.ens.domains/oao.eth" target="_blank" rel="noopener noreferrer">ENS</a>
+        <a href="https://8004scan.io/agents/ethereum/24174" target="_blank" rel="noopener noreferrer">Scanner</a>
         <a href="https://x.com/OAOETH" target="_blank" rel="noopener noreferrer">X</a>
         <a href="mailto:OAO.ETH@OUTLOOK.COM">Email</a>
       </nav>
