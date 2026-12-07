@@ -414,7 +414,19 @@ input, textarea, select { font: inherit; color: inherit; }
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.75rem;
-  margin-bottom: clamp(2.5rem, 6vw, 3.75rem);
+  margin-bottom: 0.7rem;
+}
+.hero__actions .btn {
+  max-width: 100%;
+  text-align: center;
+}
+.hero__invite-note {
+  margin: 0 auto clamp(2.5rem, 6vw, 3.75rem);
+  max-width: 28rem;
+  font-size: var(--fs-12);
+  line-height: 1.55;
+  color: var(--ink-muted);
+  text-align: center;
 }
 
 .hero__shot {
@@ -1236,9 +1248,11 @@ input, textarea, select { font: inherit; color: inherit; }
 }
 .rail__link:hover .rail__index,
 .rail__link:hover .rail__meta,
+.rail__link:hover .rail__note,
 .rail__link:hover .rail__arrow,
 .rail__link:focus-visible .rail__index,
 .rail__link:focus-visible .rail__meta,
+.rail__link:focus-visible .rail__note,
 .rail__link:focus-visible .rail__arrow {
   color: var(--ink-soft);
 }
