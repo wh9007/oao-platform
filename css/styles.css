@@ -1576,6 +1576,38 @@ body.modal-open .wallet-modal:not([hidden]) {
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
+
+.whats-on__panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+  padding: clamp(1.15rem, 3vw, 1.6rem);
+}
+.whats-on__panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1rem;
+}
+.whats-on__panel-intro { max-width: 40rem; }
+.whats-on__panel-title {
+  margin: 0 0 0.4rem;
+  font-size: var(--fs-32);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+}
+.whats-on__panel-note {
+  margin: 0;
+  font-size: var(--fs-14);
+  color: var(--ink-muted);
+  line-height: 1.5;
+}
+.whats-on__body { margin-top: 0.25rem; }
+
 .whats-on__head {
   display: flex;
   flex-wrap: wrap;
@@ -1604,33 +1636,19 @@ body.modal-open .wallet-modal:not([hidden]) {
   gap: 0.55rem;
 }
 .whats-on__status {
-  margin: 0 0 1.25rem;
-  padding: 1rem 1.1rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
   color: var(--ink-soft);
   font-size: var(--fs-14);
 }
 .whats-on__status.is-error { color: var(--danger); }
 .whats-on__status[hidden],
-.whats-on__featured[hidden],
-.whats-on__grid-wrap[hidden],
+.whats-on__body[hidden],
 .whats-on__more[hidden] { display: none !important; }
 
-.whats-on__featured {
-  display: grid;
-  gap: 1rem;
-  margin-bottom: 1.25rem;
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 36rem;
-}
-.whats-on__featured .event-card__media {
-  aspect-ratio: 2 / 1;
-}
-.event-card--featured .event-card__name {
-  font-size: var(--fs-18);
-}
 
 .event-card {
   display: flex;
@@ -1781,22 +1799,6 @@ body.modal-open .wallet-modal:not([hidden]) {
   font-family: var(--font-mono);
   font-size: var(--fs-12);
 }
-.whats-on__grid-head {
-  margin: 0 0 1rem;
-}
-.whats-on__grid-title {
-  margin: 0 0 0.4rem;
-  font-size: var(--fs-18);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-.whats-on__grid-note {
-  margin: 0;
-  font-size: var(--fs-13);
-  color: var(--ink-muted);
-  line-height: 1.45;
-  max-width: 42rem;
-}
 .whats-on__grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -1837,7 +1839,9 @@ body.modal-open .wallet-modal:not([hidden]) {
 }
 
 .whats-on__foot {
-  margin: 1.5rem 0 0;
+  margin: 1.15rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
   font-size: var(--fs-13);
   color: var(--ink-muted);
   line-height: 1.5;
@@ -1851,7 +1855,4 @@ body.modal-open .wallet-modal:not([hidden]) {
   color: var(--ink-muted);
   font-size: var(--fs-14);
   background: var(--bg-elevated);
-}
-.event-card--featured {
-  max-width: 36rem;
 }
