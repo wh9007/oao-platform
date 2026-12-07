@@ -1177,11 +1177,9 @@
   var DCL_EVENTS_API = "https://events.decentraland.org/api/events?list=active&order=asc&limit=200";
   var DCL_EVENTS_HOME = "oao.dcl.eth";
   var WHATS_ON_DAY_COUNT = 14;
-  var WHATS_ON_PAGE_SIZE = 6;
   var WHATS_ON_WINDOW = 7;
   var whatsOnCache = [];
   var whatsOnLoading = false;
-  var whatsOnVisible = WHATS_ON_PAGE_SIZE;
   var whatsOnSelectedDay = "";
   var whatsOnDateOffset = 0;
 
@@ -1388,6 +1386,10 @@
     var byLine = by
       ? '<p class="event-card__by">' + escapeHtml(t("主办 · ", "By ") + by) + "</p>"
       : "";
+    var attendees = Number(ev.total_attendees) || 0;
+    var crowd = attendees > 0
+      ? '<p class="event-card__crowd">' + escapeHtml(t("参加 · ", "Attending · ") + String(attendees)) + "</p>"
+      : "";
     return (
       '<a class="event-card event-card--grid" href="' + href + '" target="_blank" rel="noopener noreferrer">' +
         '<div class="event-card__media">' + media +
@@ -1397,29 +1399,13 @@
           '<h3 class="event-card__name">' + name + "</h3>" +
           '<p class="event-card__meta">' + when + (when && place ? " · " : "") + place + "</p>" +
           byLine +
+          crowd +
           '<span class="event-card__cta">' + escapeHtml(t("进入活动", "Enter event")) + " ↗</span>" +
         "</div>" +
       "</a>"
     );
   }
 
-  function updateMoreControls(total, shown) {
-    var wrap = document.getElementById("whats-on-more-wrap");
-    var count = document.getElementById("whats-on-count");
-    if (!wrap || !count) return;
-    if (total <= 0) {
-      wrap.hidden = true;
-      count.textContent = "";
-      return;
-    }
-    wrap.hidden = false;
-    count.textContent = t(
-      "当日已显示 " + shown + " / " + total,
-      "Showing " + shown + " / " + total + " this day"
-    );
-    var btn = document.getElementById("whats-on-more");
-    if (btn) btn.hidden = shown >= total;
-  }
 
   function renderDateBar(dayKeys, counts) {
     var track = document.getElementById("whats-on-dates-track");
@@ -1451,7 +1437,6 @@
     track.querySelectorAll(".whats-on__date-tab").forEach(function (btn) {
       btn.addEventListener("click", function () {
         whatsOnSelectedDay = btn.getAttribute("data-day") || whatsOnSelectedDay;
-        whatsOnVisible = WHATS_ON_PAGE_SIZE;
         renderWhatsOn(whatsOnCache);
       });
     });
@@ -1484,7 +1469,6 @@
     if (!all.length) {
       body.hidden = true;
       gridEl.innerHTML = "";
-      updateMoreControls(0, 0);
       setWhatsOnStatus(
         t(
           "官方目录暂无进行中或即将开始的活动。可稍后再试，或打开官方活动页。",
@@ -1510,21 +1494,19 @@
     renderDateBar(dayKeys, counts);
 
     var dayList = eventsForDay(all, whatsOnSelectedDay);
-    if (whatsOnVisible < WHATS_ON_PAGE_SIZE) whatsOnVisible = WHATS_ON_PAGE_SIZE;
-    if (whatsOnVisible > dayList.length) whatsOnVisible = Math.max(dayList.length, 0);
-    var slice = dayList.slice(0, whatsOnVisible || WHATS_ON_PAGE_SIZE);
 
     if (!dayList.length) {
       gridEl.innerHTML =
         '<p class="whats-on__day-empty">' +
         escapeHtml(t("这一天暂无活动，可切换其他日期。", "No events this day — try another date.")) +
         "</p>";
-      updateMoreControls(0, 0);
       return;
     }
 
-    gridEl.innerHTML = slice.map(function (ev) { return renderEventCard(ev, whatsOnSelectedDay); }).join("");
-    updateMoreControls(dayList.length, slice.length);
+    gridEl.innerHTML = dayList.map(function (ev) { return renderEventCard(ev, whatsOnSelectedDay); }).join("");
+    // Reset scroll to top when switching days (official-style window)
+    var sc = document.getElementById("whats-on-scroll");
+    if (sc) sc.scrollTop = 0;
   }
 
   function loadWhatsOn(force) {
@@ -1543,7 +1525,6 @@
       .then(function (json) {
         var data = json && Array.isArray(json.data) ? json.data : [];
         whatsOnCache = data;
-        whatsOnVisible = WHATS_ON_PAGE_SIZE;
         whatsOnSelectedDay = "";
         whatsOnDateOffset = 0;
         renderWhatsOn(whatsOnCache);
@@ -1559,7 +1540,6 @@
         } else {
           var body = document.getElementById("whats-on-body");
           if (body) body.hidden = true;
-          updateMoreControls(0, 0);
           setWhatsOnStatus(
             t(
               "活动加载失败。请检查网络后重试，或打开官方活动页。",
@@ -1578,13 +1558,6 @@
   if (whatsOnRefresh) {
     whatsOnRefresh.addEventListener("click", function () {
       loadWhatsOn(true);
-    });
-  }
-  var whatsOnMore = document.getElementById("whats-on-more");
-  if (whatsOnMore) {
-    whatsOnMore.addEventListener("click", function () {
-      whatsOnVisible += WHATS_ON_PAGE_SIZE;
-      renderWhatsOn(whatsOnCache);
     });
   }
 

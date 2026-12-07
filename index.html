@@ -13,7 +13,7 @@
   <meta property="og:url" content="https://wh9007.github.io/oao-platform/">
   <meta name="twitter:card" content="summary_large_image">
   <title data-i18n data-zh="OAO · oao.eth" data-en="OAO · oao.eth">OAO · oao.eth</title>
-  <link rel="stylesheet" href="./css/styles.css?v=20261207j">
+  <link rel="stylesheet" href="./css/styles.css?v=20261207k">
   <meta name="theme-color" id="theme-color-dynamic" content="#f5f5f7">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000000'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' font-family='system-ui,sans-serif' font-size='26' font-weight='700' fill='%23f5f5f7'%3EO%3C/text%3E%3C/svg%3E">
   <script>
@@ -222,16 +222,9 @@
       <div class="shell">
         <div class="whats-on__panel reveal" id="whats-on-panel">
           <header class="whats-on__panel-head">
-            <div class="whats-on__panel-intro">
-              <h2 class="whats-on__panel-title" id="whats-on-title" data-i18n
-                data-zh="所有活动"
-                data-en="All Events">所有活动</h2>
-              <p class="whats-on__panel-note" data-i18n
-                data-zh="与官网 All Events 同一目录。按 UTC+8 日期浏览，卡片时间与所选日期对应。"
-                data-en="Same catalog as official All Events. Browse by UTC+8 date; card times match the selected day.">
-                与官网 All Events 同一目录。按 UTC+8 日期浏览，卡片时间与所选日期对应。
-              </p>
-            </div>
+            <h2 class="whats-on__panel-title" id="whats-on-title" data-i18n
+              data-zh="所有活动"
+              data-en="All Events">所有活动</h2>
             <div class="whats-on__actions">
               <button type="button" class="btn btn--soft" id="whats-on-refresh"
                 data-i18n data-zh="刷新" data-en="Refresh">刷新</button>
@@ -250,11 +243,8 @@
               <button type="button" class="whats-on__dates-nav" id="whats-on-dates-next" aria-label="较晚日期">›</button>
             </nav>
 
-            <div class="whats-on__grid" id="whats-on-grid"></div>
-            <div class="whats-on__more" id="whats-on-more-wrap" hidden>
-              <button type="button" class="btn btn--soft" id="whats-on-more"
-                data-i18n data-zh="加载更多" data-en="Load more">加载更多</button>
-              <p class="whats-on__count" id="whats-on-count" aria-live="polite"></p>
+            <div class="whats-on__scroll" id="whats-on-scroll">
+              <div class="whats-on__grid" id="whats-on-grid"></div>
             </div>
           </div>
 
@@ -565,6 +555,6 @@
     </div>
   </dialog>
 
-  <script src="./js/main.js?v=20261207j" defer></script>
+  <script src="./js/main.js?v=20261207k" defer></script>
 </body>
 </html>

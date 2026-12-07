@@ -1583,6 +1583,9 @@ body.modal-open .wallet-modal:not([hidden]) {
   background: var(--bg-elevated);
   box-shadow: var(--shadow);
   padding: clamp(1.15rem, 3vw, 1.6rem);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 .whats-on__panel-head {
   display: flex;
@@ -1600,13 +1603,24 @@ body.modal-open .wallet-modal:not([hidden]) {
   letter-spacing: -0.035em;
   line-height: 1.12;
 }
-.whats-on__panel-note {
-  margin: 0;
-  font-size: var(--fs-14);
-  color: var(--ink-muted);
-  line-height: 1.5;
-}
 .whats-on__body { margin-top: 0.25rem; }
+
+/* Card window: ~2 desktop rows visible; scroll inside like official All Events */
+.whats-on__scroll {
+  margin-top: 0.15rem;
+  max-height: min(34rem, calc(100vh - 22rem));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 0.15rem;
+  scrollbar-gutter: stable;
+}
+@media (max-width: 639px) {
+  .whats-on__scroll {
+    max-height: min(28rem, calc(100vh - 16rem));
+  }
+}
+
 
 .whats-on__head {
   display: flex;
@@ -1646,8 +1660,7 @@ body.modal-open .wallet-modal:not([hidden]) {
 }
 .whats-on__status.is-error { color: var(--danger); }
 .whats-on__status[hidden],
-.whats-on__body[hidden],
-.whats-on__more[hidden] { display: none !important; }
+.whats-on__body[hidden] { display: none !important; }
 
 
 .event-card {
@@ -1736,7 +1749,12 @@ body.modal-open .wallet-modal:not([hidden]) {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  margin: 0 0 1rem;
+  margin: 0 0 0.85rem;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.15rem 0 0.55rem;
+  background: var(--bg-elevated);
 }
 .whats-on__dates-nav {
   flex: 0 0 auto;
@@ -1825,18 +1843,6 @@ body.modal-open .wallet-modal:not([hidden]) {
   font-size: var(--fs-12);
   color: var(--ink-muted);
 }
-.whats-on__more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1rem;
-  margin-top: 1.25rem;
-}
-.whats-on__count {
-  margin: 0;
-  font-size: var(--fs-13);
-  color: var(--ink-muted);
-}
 
 .whats-on__foot {
   margin: 1.15rem 0 0;
@@ -1855,4 +1861,11 @@ body.modal-open .wallet-modal:not([hidden]) {
   color: var(--ink-muted);
   font-size: var(--fs-14);
   background: var(--bg-elevated);
+}
+
+.event-card__crowd {
+  margin: 0;
+  font-size: var(--fs-12);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
 }
