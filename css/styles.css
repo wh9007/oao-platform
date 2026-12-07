@@ -621,6 +621,13 @@ input, textarea, select { font: inherit; color: inherit; }
   color: var(--ink-muted);
 }
 .identity-card__status.is-connected { color: var(--ok); }
+.identity-card__status.is-verified { color: var(--ok); font-weight: 600; }
+.wallet-stage {
+  margin: 0 0 0.85rem;
+  font-size: var(--fs-13);
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
 .login-count {
   display: flex;
   align-items: baseline;

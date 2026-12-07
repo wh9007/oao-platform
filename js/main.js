@@ -7,8 +7,10 @@
   var MCP_PROTOCOL = "2025-06-18";
   var LANG_KEY = "oao-lang";
   var THEME_KEY = "oao-theme";
-  var SESSION_KEY = "oao-login-session";
-  /* WalletConnect / Reown project ID intentionally empty — do not invent secrets. */
+  var SESSION_KEY = "oao-auth-session";
+  var CONNECT_KEY = "oao-connect-session";
+  /* WalletConnect / Reown project ID intentionally empty — do not invent secrets.
+     When set (dashboard.reown.com), a WalletConnect option can be enabled without hard-coding secrets in git. */
   var WALLETCONNECT_PROJECT_ID = "";
 
   var html = document.documentElement;
@@ -21,7 +23,8 @@
     theme: "system",
     address: null,
     ensName: null,
-    loggedIn: false,
+    connected: false,   // eth_requestAccounts succeeded (ENS App "connected")
+    loggedIn: false,    // personal_sign succeeded (ENS App "Authenticate / Sign in")
     provider: null,
     providerInfo: null,
     mcpId: 1,
@@ -119,15 +122,26 @@
     updateThemeColorMeta(next);
   }
 
-  /* —— Wallet / EIP-1193 —— */
-  /* —— Wallet / EIP-6963 (login only after personal_sign) —— */
-  function clearLoginSession() {
+  /* —— Wallet: ENS App–aligned Connect → Authenticate (EIP-6963) —— */
+  /*
+   * ENS App (app.ens.domains) public flow:
+   *  1) Connect → pick wallet → approve eth_requestAccounts
+   *  2) Authenticate to continue → Sign in (message signature)
+   *  3) Optional Smart Sessions (ENS-specific; we do not implement)
+   * We mirror steps 1–2. Login count only after step 2.
+   * WalletConnect requires WALLETCONNECT_PROJECT_ID; empty ⇒ option hidden.
+   */
+
+  function clearAuthSession() {
     try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
   }
+  function clearConnectSession() {
+    try { sessionStorage.removeItem(CONNECT_KEY); } catch (e) {}
+  }
 
-  function saveLoginSession() {
+  function saveAuthSession() {
     if (!state.loggedIn || !state.address) {
-      clearLoginSession();
+      clearAuthSession();
       return;
     }
     try {
@@ -140,39 +154,39 @@
     } catch (e) {}
   }
 
-  function restoreLoginSession() {
-    // Restore UI only for this tab visit after a prior successful signature.
-    // Never calls eth_accounts / selectedAddress / requestAccounts on load.
-    try {
-      var raw = sessionStorage.getItem(SESSION_KEY);
-      if (!raw) return;
-      var data = JSON.parse(raw);
-      if (!data || data.loggedIn !== true || typeof data.address !== "string" || !data.address) {
-        clearLoginSession();
-        return;
-      }
-      state.address = data.address;
-      state.ensName = data.ensName || null;
-      state.loggedIn = true;
-    } catch (e) {
-      clearLoginSession();
+  function saveConnectSession() {
+    if (!state.connected || !state.address) {
+      clearConnectSession();
+      return;
     }
+    try {
+      sessionStorage.setItem(CONNECT_KEY, JSON.stringify({
+        address: state.address,
+        ensName: state.ensName || null,
+        connected: true,
+        rdns: (state.providerInfo && state.providerInfo.rdns) || null,
+        at: Date.now(),
+      }));
+    } catch (e) {}
   }
 
-  function resetToLoggedOut(opts) {
+  function resetWalletState(opts) {
     opts = opts || {};
     state.address = null;
     state.ensName = null;
+    state.connected = false;
     state.loggedIn = false;
-    state.provider = null;
-    state.providerInfo = null;
-    clearLoginSession();
+    if (!opts.keepProvider) {
+      state.provider = null;
+      state.providerInfo = null;
+    }
+    clearAuthSession();
+    clearConnectSession();
     if (!opts.keepError) setWalletError("");
     refreshWalletLabels();
   }
 
   function discoverEip6963Providers() {
-    // Collect announced providers; also keep a fallback for legacy window.ethereum.
     state.eip6963 = [];
     var seen = {};
     function addDetail(detail) {
@@ -193,7 +207,6 @@
     try {
       window.dispatchEvent(new Event("eip6963:requestProvider"));
     } catch (e) {}
-    // Synchronous announcements fire during dispatch; remove listener after a tick window.
     setTimeout(function () {
       window.removeEventListener("eip6963:announceProvider", onAnnounce);
     }, 300);
@@ -227,13 +240,12 @@
   function listWalletChoices() {
     discoverEip6963Providers();
     var choices = state.eip6963.slice();
-    if (!choices.length) {
-      choices = fallbackInjectedEntries();
-    } else {
-      // If EIP-6963 returned some, still avoid silent single-provider connect:
-      // keep as-is; modal always shows the list (even length 1).
-    }
+    if (!choices.length) choices = fallbackInjectedEntries();
     return choices;
+  }
+
+  function walletConnectAvailable() {
+    return typeof WALLETCONNECT_PROJECT_ID === "string" && WALLETCONNECT_PROJECT_ID.trim().length > 0;
   }
 
   function setWalletError(msg) {
@@ -252,43 +264,81 @@
     var status = document.getElementById("wallet-status");
     var btn = document.getElementById("wallet-btn");
     var btnCard = document.getElementById("wallet-btn-card");
+    var btnSign = document.getElementById("wallet-sign-btn");
     var disconnect = document.getElementById("wallet-disconnect");
+    var stage = document.getElementById("wallet-stage");
     if (!status) return;
 
-    // Connected / logged-in UI only after a successful signature (state.loggedIn).
+    var label = state.ensName || (state.address ? truncateAddr(state.address) : "");
+
     if (state.loggedIn && state.address) {
-      var label = state.ensName || truncateAddr(state.address);
-      status.textContent = t("已登录 · ", "Logged in · ") + label;
-      status.classList.add("is-connected");
+      status.textContent = t("已验证 · ", "Verified · ") + label;
+      status.classList.add("is-connected", "is-verified");
       status.removeAttribute("data-i18n");
       if (btn) {
         btn.textContent = label;
         btn.removeAttribute("data-i18n");
       }
       if (btnCard) {
-        btnCard.textContent = t("已登录", "Logged in");
+        btnCard.textContent = t("已验证登录", "Verified");
+        btnCard.disabled = true;
         btnCard.removeAttribute("data-i18n");
       }
+      if (btnSign) btnSign.hidden = true;
       if (disconnect) disconnect.hidden = false;
-    } else {
-      status.textContent = t("未登录", "Not signed in");
-      status.classList.remove("is-connected");
-      status.setAttribute("data-i18n", "");
-      status.setAttribute("data-zh", "未登录");
-      status.setAttribute("data-en", "Not signed in");
+      if (stage) {
+        stage.hidden = false;
+        stage.textContent = t("状态：钱包已连接，签名验证已完成。", "Status: wallet connected and signature verified.");
+      }
+    } else if (state.connected && state.address) {
+      status.textContent = t("已连接 · ", "Connected · ") + label;
+      status.classList.add("is-connected");
+      status.classList.remove("is-verified");
+      status.removeAttribute("data-i18n");
       if (btn) {
-        btn.textContent = t("钱包登录", "Wallet login");
-        btn.setAttribute("data-i18n", "");
-        btn.setAttribute("data-zh", "钱包登录");
-        btn.setAttribute("data-en", "Wallet login");
+        btn.textContent = label;
+        btn.removeAttribute("data-i18n");
       }
       if (btnCard) {
-        btnCard.textContent = t("选择钱包并登录", "Choose wallet & log in");
-        btnCard.setAttribute("data-i18n", "");
-        btnCard.setAttribute("data-zh", "选择钱包并登录");
-        btnCard.setAttribute("data-en", "Choose wallet & log in");
+        btnCard.textContent = t("更换钱包", "Switch wallet");
+        btnCard.disabled = false;
+        btnCard.removeAttribute("data-i18n");
       }
+      if (btnSign) {
+        btnSign.hidden = false;
+        btnSign.disabled = false;
+        btnSign.textContent = t("签名登录", "Sign in");
+      }
+      if (disconnect) disconnect.hidden = false;
+      if (stage) {
+        stage.hidden = false;
+        stage.textContent = t("状态：钱包已连接。请签名以完成验证登录（用于登录计数）。", "Status: wallet connected. Sign in to verify (required for the login count).");
+      }
+    } else {
+      status.textContent = t("未连接", "Not connected");
+      status.classList.remove("is-connected", "is-verified");
+      status.setAttribute("data-i18n", "");
+      status.setAttribute("data-zh", "未连接");
+      status.setAttribute("data-en", "Not connected");
+      if (btn) {
+        btn.textContent = t("连接钱包", "Connect");
+        btn.setAttribute("data-i18n", "");
+        btn.setAttribute("data-zh", "连接钱包");
+        btn.setAttribute("data-en", "Connect");
+      }
+      if (btnCard) {
+        btnCard.textContent = t("连接钱包", "Connect wallet");
+        btnCard.disabled = false;
+        btnCard.setAttribute("data-i18n", "");
+        btnCard.setAttribute("data-zh", "连接钱包");
+        btnCard.setAttribute("data-en", "Connect wallet");
+      }
+      if (btnSign) btnSign.hidden = true;
       if (disconnect) disconnect.hidden = true;
+      if (stage) {
+        stage.hidden = false;
+        stage.textContent = t("状态：未连接。浏览、进入空间与扫描无需连接。", "Status: not connected. Browse, enter the space, and scan without connecting.");
+      }
     }
   }
 
@@ -344,6 +394,14 @@
     var accounts = await provider.request({ method: "eth_requestAccounts" });
     if (!accounts || !accounts.length) throw new Error("no_accounts");
     return accounts[0];
+  }
+
+  async function readAccounts(provider) {
+    try {
+      var accounts = await provider.request({ method: "eth_accounts" });
+      if (accounts && accounts.length) return accounts[0];
+    } catch (e) {}
+    return null;
   }
 
   async function personalSign(provider, address, message) {
@@ -428,6 +486,7 @@
     var modal = getWalletModal();
     var list = document.getElementById("wallet-provider-list");
     var empty = document.getElementById("wallet-modal-empty");
+    var wcNote = document.getElementById("wallet-modal-wc");
     if (!modal || !list) return;
 
     setWalletError("");
@@ -457,14 +516,29 @@
           "</span>" +
           '<span class="wallet-choice__go" aria-hidden="true">→</span>';
         btn.addEventListener("click", function () {
-          loginWithProvider(choice);
+          connectWithProvider(choice);
         });
         li.appendChild(btn);
         list.appendChild(li);
       });
     }
 
-    // Stash choices for click handlers (re-query each open).
+    if (wcNote) {
+      if (walletConnectAvailable()) {
+        wcNote.hidden = false;
+        wcNote.textContent = t(
+          "WalletConnect 已配置。扫码 / 手机钱包可在后续版本启用。",
+          "WalletConnect project ID is set. QR / mobile wallets can be enabled in a later build."
+        );
+      } else {
+        wcNote.hidden = false;
+        wcNote.textContent = t(
+          "WalletConnect / 手机钱包链接需要 Reown project ID，当前未配置，故不提供扫码入口。",
+          "WalletConnect / mobile wallet linking needs a Reown project ID. None is configured, so QR is omitted."
+        );
+      }
+    }
+
     modal._oaoChoices = choices;
 
     if (typeof modal.showModal === "function") {
@@ -476,15 +550,11 @@
     }
   }
 
-  function beginLoginFlow() {
-    if (state.loggedIn && state.address) {
-      // Already signed in this visit — offer disconnect via separate control.
-      return;
-    }
+  function beginConnectFlow() {
     openWalletModal();
   }
 
-  async function loginWithProvider(choice) {
+  async function connectWithProvider(choice) {
     if (!choice || !choice.provider) return;
     closeWalletModal();
     setWalletError("");
@@ -493,64 +563,180 @@
     if (btnCard) btnCard.disabled = true;
     if (btn) btn.disabled = true;
 
-    // Important: do NOT mark UI as connected before signature succeeds.
     state.provider = choice.provider;
     state.providerInfo = choice.info || null;
+    // Do not mark connected until accounts are returned.
+    state.connected = false;
+    state.loggedIn = false;
     state.address = null;
     state.ensName = null;
-    state.loggedIn = false;
     refreshWalletLabels();
 
     try {
       var address = await requestAccounts(choice.provider);
-      // Address held privately until signature; UI stays logged-out.
-      var pendingAddress = address;
-      var ensName = await resolveEnsName(pendingAddress);
-
-      var message = buildLoginMessage(pendingAddress);
-      var signature = await personalSign(choice.provider, pendingAddress, message);
-
-      // Signature succeeded — now (and only now) show logged-in UI.
-      state.address = pendingAddress;
+      var ensName = await resolveEnsName(address);
+      state.address = address;
       state.ensName = ensName;
-      state.loggedIn = true;
-      saveLoginSession();
+      state.connected = true;
+      state.loggedIn = false;
+      saveConnectSession();
+      clearAuthSession();
       refreshWalletLabels();
 
       var input = document.getElementById("scanner-input");
       if (input && !input.value) input.value = state.ensName || state.address;
 
+      // ENS App–like: after connect, promptly ask to authenticate (sign in).
+      // If the user cancels signing, remain connected (not verified).
+      await authenticateLogin({ fromConnect: true });
+    } catch (err) {
+      var code = err && (err.code || err.message);
+      var rejected = code === 4001 || String(code).indexOf("rejected") !== -1 || String(code).indexOf("denied") !== -1 || String(code).indexOf("User rejected") !== -1;
+      if (rejected) {
+        setWalletError(t("你取消了钱包连接。", "You cancelled the wallet connection."));
+      } else if (String(code) === "no_accounts") {
+        setWalletError(t("钱包未返回账户。", "Wallet returned no accounts."));
+      } else {
+        setWalletError(t("连接失败：", "Connection failed: ") + (err && err.message ? err.message : String(err)));
+      }
+      resetWalletState({ keepError: true });
+    } finally {
+      if (btnCard) btnCard.disabled = false;
+      if (btn) btn.disabled = false;
+      refreshWalletLabels();
+    }
+  }
+
+  async function authenticateLogin(opts) {
+    opts = opts || {};
+    if (!state.provider || !state.address || !state.connected) {
+      setWalletError(t("请先连接钱包。", "Connect a wallet first."));
+      return;
+    }
+    setWalletError("");
+    var btnSign = document.getElementById("wallet-sign-btn");
+    var btnCard = document.getElementById("wallet-btn-card");
+    if (btnSign) btnSign.disabled = true;
+    if (btnCard) btnCard.disabled = true;
+
+    try {
+      var message = buildLoginMessage(state.address);
+      var signature = await personalSign(state.provider, state.address, message);
+      state.loggedIn = true;
+      saveAuthSession();
+      saveConnectSession();
+      refreshWalletLabels();
+
       try {
-        var result = await postLogin(pendingAddress, message, signature);
+        var result = await postLogin(state.address, message, signature);
         if (result && typeof result.uniqueLogins === "number") {
           showLoginCount(result.uniqueLogins);
         }
       } catch (apiErr) {
         setWalletError(t(
-          "已完成签名，但登录计数服务暂不可用（" + (apiErr.message || "offline") + "）。",
-          "Signed successfully, but the login-count API is unavailable (" + (apiErr.message || "offline") + ")."
+          "已完成签名验证，但登录计数服务暂不可用（" + (apiErr.message || "offline") + "）。",
+          "Signature verified, but the login-count API is unavailable (" + (apiErr.message || "offline") + ")."
         ));
       }
     } catch (err) {
       var code = err && (err.code || err.message);
       var rejected = code === 4001 || String(code).indexOf("rejected") !== -1 || String(code).indexOf("denied") !== -1 || String(code).indexOf("User rejected") !== -1;
       if (rejected) {
-        setWalletError(t("你取消了钱包请求。未登录。", "You rejected the wallet request. Not signed in."));
-      } else if (String(code) === "no_accounts") {
-        setWalletError(t("钱包未返回账户。未登录。", "Wallet returned no accounts. Not signed in."));
+        setWalletError(t(
+          opts.fromConnect
+            ? "已连接钱包。你取消了签名，因此尚未完成验证登录。"
+            : "你取消了签名。钱包仍保持连接。",
+          opts.fromConnect
+            ? "Wallet connected. You cancelled the signature, so verification is not complete."
+            : "You cancelled the signature. The wallet stays connected."
+        ));
       } else {
-        setWalletError(t("钱包操作失败：", "Wallet action failed: ") + (err && err.message ? err.message : String(err)));
+        setWalletError(t("签名失败：", "Sign-in failed: ") + (err && err.message ? err.message : String(err)));
       }
-      // Connecting without signature must not look logged-in and must not count.
-      resetToLoggedOut({ keepError: true });
+      state.loggedIn = false;
+      clearAuthSession();
+      refreshWalletLabels();
     } finally {
+      if (btnSign) btnSign.disabled = false;
       if (btnCard) btnCard.disabled = false;
-      if (btn) btn.disabled = false;
     }
   }
 
   function disconnectWallet() {
-    resetToLoggedOut();
+    resetWalletState();
+  }
+
+  async function restoreFromWalletIfAuthorized() {
+    // ENS-like reconnect: if this origin already has an authorized account,
+    // show Connected (not Verified) without a popup. Never invent a connected state.
+    var choices = listWalletChoices();
+    if (!choices.length) {
+      // Fall back to session-only UI restore for authenticated visit (no fake connect).
+      try {
+        var rawAuth = sessionStorage.getItem(SESSION_KEY);
+        if (rawAuth) {
+          // Without a live provider we cannot honestly show connected; clear stale auth.
+          clearAuthSession();
+        }
+      } catch (e) {}
+      return;
+    }
+
+    // Prefer provider matching last connect session rdns, else first available.
+    var preferredRdns = null;
+    try {
+      var rawConn = sessionStorage.getItem(CONNECT_KEY);
+      if (rawConn) {
+        var conn = JSON.parse(rawConn);
+        if (conn && conn.rdns) preferredRdns = conn.rdns;
+      }
+    } catch (e) {}
+
+    var choice = null;
+    if (preferredRdns) {
+      for (var i = 0; i < choices.length; i++) {
+        if (choices[i].info && choices[i].info.rdns === preferredRdns) {
+          choice = choices[i];
+          break;
+        }
+      }
+    }
+    if (!choice) choice = choices[0];
+
+    state.provider = choice.provider;
+    state.providerInfo = choice.info || null;
+    var address = await readAccounts(choice.provider);
+    if (!address) {
+      // No prior authorization for this origin — stay disconnected.
+      resetWalletState({ keepProvider: true });
+      state.provider = null;
+      state.providerInfo = null;
+      return;
+    }
+
+    state.address = address;
+    state.ensName = await resolveEnsName(address);
+    state.connected = true;
+    state.loggedIn = false;
+    saveConnectSession();
+
+    // Restore verified UI only if this tab already completed signature for the same address.
+    try {
+      var raw = sessionStorage.getItem(SESSION_KEY);
+      if (raw) {
+        var data = JSON.parse(raw);
+        if (data && data.loggedIn === true && typeof data.address === "string" &&
+            data.address.toLowerCase() === address.toLowerCase()) {
+          state.loggedIn = true;
+          if (data.ensName) state.ensName = data.ensName;
+        } else {
+          clearAuthSession();
+        }
+      }
+    } catch (e) {
+      clearAuthSession();
+    }
+    refreshWalletLabels();
   }
 
   /* —— MCP Scanner —— */
@@ -1000,9 +1186,11 @@
 
   var walletBtn = document.getElementById("wallet-btn");
   var walletBtnCard = document.getElementById("wallet-btn-card");
+  var walletSignBtn = document.getElementById("wallet-sign-btn");
   var walletDisconnect = document.getElementById("wallet-disconnect");
-  if (walletBtn) walletBtn.addEventListener("click", beginLoginFlow);
-  if (walletBtnCard) walletBtnCard.addEventListener("click", beginLoginFlow);
+  if (walletBtn) walletBtn.addEventListener("click", beginConnectFlow);
+  if (walletBtnCard) walletBtnCard.addEventListener("click", beginConnectFlow);
+  if (walletSignBtn) walletSignBtn.addEventListener("click", function () { authenticateLogin({}); });
   if (walletDisconnect) walletDisconnect.addEventListener("click", disconnectWallet);
 
   var walletModal = document.getElementById("wallet-modal");
@@ -1027,16 +1215,16 @@
     });
   }
 
-  // On load: never auto-reconnect via eth_accounts / selectedAddress.
-  // Optional: restore signed-in UI from sessionStorage for this visit only.
-  restoreLoginSession();
-  fetchLoginStats();
-  refreshWalletLabels();
+  // ENS-like: restore Connected only if eth_accounts already authorized this origin.
+  // Verified (loggedIn) only from a prior successful signature in this tab for the same address.
+  // Never use selectedAddress alone; never invent a connected state.
+  restoreFromWalletIfAuthorized().finally(function () {
+    fetchLoginStats();
+    refreshWalletLabels();
+  });
 
-  // Warm EIP-6963 discovery early (does not connect).
   try { discoverEip6963Providers(); } catch (e) {}
 
-  // Expose for debugging / parent checks (no secrets)
   window.OAO = {
     LOGIN_API_BASE: LOGIN_API_BASE,
     MCP_ENDPOINT: MCP_ENDPOINT,
