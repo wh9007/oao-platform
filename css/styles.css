@@ -621,6 +621,8 @@ input, textarea, select { font: inherit; color: inherit; }
   color: var(--ink-muted);
 }
 .identity-card__status.is-connected { color: var(--ok); }
+.identity-card__status.is-logged-in { color: var(--ok); font-weight: 600; }
+.wallet-choice--install { opacity: 0.92; }
 .identity-card__status.is-verified { color: var(--ok); font-weight: 600; }
 .wallet-stage {
   margin: 0 0 0.85rem;
@@ -1442,6 +1444,8 @@ input, textarea, select { font: inherit; color: inherit; }
   padding: 0;
   display: grid;
   gap: 0.45rem;
+  max-height: min(52vh, 28rem);
+  overflow: auto;
 }
 .wallet-choice {
   width: 100%;

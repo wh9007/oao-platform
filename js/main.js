@@ -7,11 +7,27 @@
   var MCP_PROTOCOL = "2025-06-18";
   var LANG_KEY = "oao-lang";
   var THEME_KEY = "oao-theme";
-  var SESSION_KEY = "oao-auth-session";
-  var CONNECT_KEY = "oao-connect-session";
+  var SESSION_KEY = "oao-login-session";
   /* WalletConnect / Reown project ID intentionally empty — do not invent secrets.
-     When set (dashboard.reown.com), a WalletConnect option can be enabled without hard-coding secrets in git. */
+     When set (https://dashboard.reown.com), QR / mobile WalletConnect can be enabled. */
   var WALLETCONNECT_PROJECT_ID = "";
+
+  /* Extensible wallet directory (RainbowKit / ENS App–style). Detected EIP-6963 providers
+     are matched by rdns; others show as install / deep-link options. */
+  var WALLET_CATALOG = [
+    { id: "metamask", name: "MetaMask", rdns: "io.metamask", install: "https://metamask.io/download/", icon: "M" },
+    { id: "rabby", name: "Rabby", rdns: "io.rabby", install: "https://rabby.io/", icon: "R" },
+    { id: "coinbase", name: "Coinbase Wallet", rdns: "com.coinbase.wallet", install: "https://www.coinbase.com/wallet/downloads", icon: "C" },
+    { id: "rainbow", name: "Rainbow", rdns: "me.rainbow", install: "https://rainbow.me/download", icon: "🌈" },
+    { id: "okx", name: "OKX Wallet", rdns: "com.okex.wallet", install: "https://www.okx.com/web3", icon: "O" },
+    { id: "trust", name: "Trust Wallet", rdns: "com.trustwallet.app", install: "https://trustwallet.com/download", icon: "T" },
+    { id: "brave", name: "Brave Wallet", rdns: "com.brave.wallet", install: "https://brave.com/wallet/", icon: "B" },
+    { id: "phantom", name: "Phantom", rdns: "app.phantom", install: "https://phantom.app/download", icon: "P" },
+    { id: "bitget", name: "Bitget Wallet", rdns: "com.bitget.web3", install: "https://web3.bitget.com/en/wallet", icon: "G" },
+    { id: "zerion", name: "Zerion", rdns: "io.zerion.wallet", install: "https://zerion.io/download", icon: "Z" },
+    { id: "frame", name: "Frame", rdns: "sh.frame", install: "https://frame.sh/", icon: "F" },
+    { id: "imtoken", name: "imToken", rdns: "im.token.app", install: "https://token.im/download", icon: "i" },
+  ];
 
   var html = document.documentElement;
   var topbar = document.querySelector(".topbar");
@@ -23,8 +39,7 @@
     theme: "system",
     address: null,
     ensName: null,
-    connected: false,   // eth_requestAccounts succeeded (ENS App "connected")
-    loggedIn: false,    // personal_sign succeeded (ENS App "Authenticate / Sign in")
+    loggedIn: false, // only true after successful personal_sign in one login flow
     provider: null,
     providerInfo: null,
     mcpId: 1,
@@ -69,6 +84,10 @@
       if (value == null) return;
       if (el.tagName === "TITLE") document.title = value;
       else el.textContent = value;
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach(function (el) {
+      var ph = el.getAttribute(next === "en" ? "data-ph-en" : "data-ph-zh");
+      if (ph != null) el.setAttribute("placeholder", ph);
     });
 
     document.querySelectorAll("[data-i18n-aria]").forEach(function (el) {
@@ -122,26 +141,23 @@
     updateThemeColorMeta(next);
   }
 
-  /* —— Wallet: ENS App–aligned Connect → Authenticate (EIP-6963) —— */
+  /* —— Single login system: Connect → Sign → Logged in / Sign out —— */
   /*
-   * ENS App (app.ens.domains) public flow:
-   *  1) Connect → pick wallet → approve eth_requestAccounts
-   *  2) Authenticate to continue → Sign in (message signature)
-   *  3) Optional Smart Sessions (ENS-specific; we do not implement)
-   * We mirror steps 1–2. Login count only after step 2.
-   * WalletConnect requires WALLETCONNECT_PROJECT_ID; empty ⇒ option hidden.
+   * One complete login (ENS App–aligned, without Smart Sessions):
+   *  1) Open wallet chooser (detected EIP-6963 + full catalog)
+   *  2) eth_requestAccounts + personal_sign in the same flow
+   *  3) Only after signature → logged in (ENS name / address + login count)
+   * Cancel / fail at any step → fully logged out (no half state).
+   * Sign out clears session + best-effort wallet_revokePermissions.
    */
 
-  function clearAuthSession() {
+  function clearLoginSession() {
     try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
   }
-  function clearConnectSession() {
-    try { sessionStorage.removeItem(CONNECT_KEY); } catch (e) {}
-  }
 
-  function saveAuthSession() {
+  function saveLoginSession() {
     if (!state.loggedIn || !state.address) {
-      clearAuthSession();
+      clearLoginSession();
       return;
     }
     try {
@@ -149,103 +165,10 @@
         address: state.address,
         ensName: state.ensName || null,
         loggedIn: true,
-        at: Date.now(),
-      }));
-    } catch (e) {}
-  }
-
-  function saveConnectSession() {
-    if (!state.connected || !state.address) {
-      clearConnectSession();
-      return;
-    }
-    try {
-      sessionStorage.setItem(CONNECT_KEY, JSON.stringify({
-        address: state.address,
-        ensName: state.ensName || null,
-        connected: true,
         rdns: (state.providerInfo && state.providerInfo.rdns) || null,
         at: Date.now(),
       }));
     } catch (e) {}
-  }
-
-  function resetWalletState(opts) {
-    opts = opts || {};
-    state.address = null;
-    state.ensName = null;
-    state.connected = false;
-    state.loggedIn = false;
-    if (!opts.keepProvider) {
-      state.provider = null;
-      state.providerInfo = null;
-    }
-    clearAuthSession();
-    clearConnectSession();
-    if (!opts.keepError) setWalletError("");
-    refreshWalletLabels();
-  }
-
-  function discoverEip6963Providers() {
-    state.eip6963 = [];
-    var seen = {};
-    function addDetail(detail) {
-      if (!detail || !detail.provider || !detail.info) return;
-      var key = detail.info.uuid || detail.info.rdns || detail.info.name;
-      if (!key || seen[key]) return;
-      seen[key] = true;
-      state.eip6963.push({
-        info: detail.info,
-        provider: detail.provider,
-        source: "eip6963",
-      });
-    }
-    function onAnnounce(event) {
-      if (event && event.detail) addDetail(event.detail);
-    }
-    window.addEventListener("eip6963:announceProvider", onAnnounce);
-    try {
-      window.dispatchEvent(new Event("eip6963:requestProvider"));
-    } catch (e) {}
-    setTimeout(function () {
-      window.removeEventListener("eip6963:announceProvider", onAnnounce);
-    }, 300);
-    return state.eip6963;
-  }
-
-  function fallbackInjectedEntries() {
-    var list = [];
-    if (!window.ethereum) return list;
-    var eth = window.ethereum;
-    var providers = Array.isArray(eth.providers) && eth.providers.length ? eth.providers.slice() : [eth];
-    providers.forEach(function (p, idx) {
-      if (!p) return;
-      var name = "Browser wallet";
-      var rdns = "injected." + idx;
-      if (p.isMetaMask && !p.isRabby) { name = "MetaMask"; rdns = "io.metamask"; }
-      else if (p.isRabby) { name = "Rabby"; rdns = "io.rabby"; }
-      else if (p.isCoinbaseWallet) { name = "Coinbase Wallet"; rdns = "com.coinbase.wallet"; }
-      else if (p.isOkxWallet || p.isOKExWallet) { name = "OKX Wallet"; rdns = "com.okex.wallet"; }
-      else if (p.isBraveWallet) { name = "Brave Wallet"; rdns = "com.brave.wallet"; }
-      else if (p.isTrust) { name = "Trust Wallet"; rdns = "com.trustwallet.app"; }
-      list.push({
-        info: { name: name, rdns: rdns, uuid: "fallback-" + rdns, icon: "" },
-        provider: p,
-        source: "injected",
-      });
-    });
-    return list;
-  }
-
-  function listWalletChoices() {
-    discoverEip6963Providers();
-    var choices = state.eip6963.slice();
-    if (!choices.length) choices = fallbackInjectedEntries();
-    return choices;
-  }
-
-  function walletConnectAvailable() {
-    return typeof WALLETCONNECT_PROJECT_ID === "string" && WALLETCONNECT_PROJECT_ID.trim().length > 0;
   }
 
   function setWalletError(msg) {
@@ -260,86 +183,190 @@
     el.textContent = msg;
   }
 
+  function setBusy(busy) {
+    ["wallet-btn", "wallet-btn-card", "wallet-logout"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.disabled = !!busy;
+    });
+  }
+
+  function resetToLoggedOut(opts) {
+    opts = opts || {};
+    state.address = null;
+    state.ensName = null;
+    state.loggedIn = false;
+    if (!opts.keepProvider) {
+      state.provider = null;
+      state.providerInfo = null;
+    }
+    clearLoginSession();
+    if (!opts.keepError) setWalletError("");
+    refreshWalletLabels();
+  }
+
   function refreshWalletLabels() {
     var status = document.getElementById("wallet-status");
     var btn = document.getElementById("wallet-btn");
     var btnCard = document.getElementById("wallet-btn-card");
-    var btnSign = document.getElementById("wallet-sign-btn");
-    var disconnect = document.getElementById("wallet-disconnect");
+    var logout = document.getElementById("wallet-logout");
     var stage = document.getElementById("wallet-stage");
     if (!status) return;
 
-    var label = state.ensName || (state.address ? truncateAddr(state.address) : "");
-
     if (state.loggedIn && state.address) {
-      status.textContent = t("已验证 · ", "Verified · ") + label;
-      status.classList.add("is-connected", "is-verified");
+      var label = state.ensName || truncateAddr(state.address);
+      status.textContent = label;
+      status.classList.add("is-logged-in");
       status.removeAttribute("data-i18n");
       if (btn) {
         btn.textContent = label;
         btn.removeAttribute("data-i18n");
+        btn.setAttribute("aria-expanded", "false");
       }
       if (btnCard) {
-        btnCard.textContent = t("已验证登录", "Verified");
-        btnCard.disabled = true;
-        btnCard.removeAttribute("data-i18n");
+        btnCard.hidden = true;
       }
-      if (btnSign) btnSign.hidden = true;
-      if (disconnect) disconnect.hidden = false;
+      if (logout) logout.hidden = false;
       if (stage) {
         stage.hidden = false;
-        stage.textContent = t("状态：钱包已连接，签名验证已完成。", "Status: wallet connected and signature verified.");
-      }
-    } else if (state.connected && state.address) {
-      status.textContent = t("已连接 · ", "Connected · ") + label;
-      status.classList.add("is-connected");
-      status.classList.remove("is-verified");
-      status.removeAttribute("data-i18n");
-      if (btn) {
-        btn.textContent = label;
-        btn.removeAttribute("data-i18n");
-      }
-      if (btnCard) {
-        btnCard.textContent = t("更换钱包", "Switch wallet");
-        btnCard.disabled = false;
-        btnCard.removeAttribute("data-i18n");
-      }
-      if (btnSign) {
-        btnSign.hidden = false;
-        btnSign.disabled = false;
-        btnSign.textContent = t("签名登录", "Sign in");
-      }
-      if (disconnect) disconnect.hidden = false;
-      if (stage) {
-        stage.hidden = false;
-        stage.textContent = t("状态：钱包已连接。请签名以完成验证登录（用于登录计数）。", "Status: wallet connected. Sign in to verify (required for the login count).");
+        stage.textContent = t("已登录。可随时退出。", "Signed in. You can sign out anytime.");
       }
     } else {
-      status.textContent = t("未连接", "Not connected");
-      status.classList.remove("is-connected", "is-verified");
+      status.textContent = t("未登录", "Not signed in");
+      status.classList.remove("is-logged-in");
       status.setAttribute("data-i18n", "");
-      status.setAttribute("data-zh", "未连接");
-      status.setAttribute("data-en", "Not connected");
+      status.setAttribute("data-zh", "未登录");
+      status.setAttribute("data-en", "Not signed in");
       if (btn) {
-        btn.textContent = t("连接钱包", "Connect");
+        btn.textContent = t("连接登录", "Sign in");
         btn.setAttribute("data-i18n", "");
-        btn.setAttribute("data-zh", "连接钱包");
-        btn.setAttribute("data-en", "Connect");
+        btn.setAttribute("data-zh", "连接登录");
+        btn.setAttribute("data-en", "Sign in");
       }
       if (btnCard) {
-        btnCard.textContent = t("连接钱包", "Connect wallet");
-        btnCard.disabled = false;
+        btnCard.hidden = false;
+        btnCard.textContent = t("连接登录", "Sign in");
         btnCard.setAttribute("data-i18n", "");
-        btnCard.setAttribute("data-zh", "连接钱包");
-        btnCard.setAttribute("data-en", "Connect wallet");
+        btnCard.setAttribute("data-zh", "连接登录");
+        btnCard.setAttribute("data-en", "Sign in");
       }
-      if (btnSign) btnSign.hidden = true;
-      if (disconnect) disconnect.hidden = true;
+      if (logout) logout.hidden = true;
       if (stage) {
         stage.hidden = false;
-        stage.textContent = t("状态：未连接。浏览、进入空间与扫描无需连接。", "Status: not connected. Browse, enter the space, and scan without connecting.");
+        stage.textContent = t(
+          "一次完成：选择钱包 → 批准连接 → 签名验证。浏览、进入空间与扫描无需登录。",
+          "One flow: choose a wallet → approve → sign. Browse, enter the space, and scan without signing in."
+        );
       }
     }
+  }
+
+  function discoverEip6963Providers() {
+    state.eip6963 = [];
+    var seen = {};
+    function addDetail(detail) {
+      if (!detail || !detail.provider || !detail.info) return;
+      var key = detail.info.uuid || detail.info.rdns || detail.info.name;
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      state.eip6963.push({ info: detail.info, provider: detail.provider, source: "eip6963" });
+    }
+    function onAnnounce(event) {
+      if (event && event.detail) addDetail(event.detail);
+    }
+    window.addEventListener("eip6963:announceProvider", onAnnounce);
+    try { window.dispatchEvent(new Event("eip6963:requestProvider")); } catch (e) {}
+    // Keep listening briefly for late announcers.
+    setTimeout(function () {
+      window.removeEventListener("eip6963:announceProvider", onAnnounce);
+    }, 500);
+    return state.eip6963;
+  }
+
+  function legacyProviderEntries() {
+    var list = [];
+    if (!window.ethereum) return list;
+    var eth = window.ethereum;
+    var providers = Array.isArray(eth.providers) && eth.providers.length ? eth.providers.slice() : [eth];
+    providers.forEach(function (p, idx) {
+      if (!p) return;
+      var name = "Browser wallet";
+      var rdns = "injected." + idx;
+      if (p.isMetaMask && !p.isRabby && !p.isBraveWallet) { name = "MetaMask"; rdns = "io.metamask"; }
+      else if (p.isRabby) { name = "Rabby"; rdns = "io.rabby"; }
+      else if (p.isCoinbaseWallet) { name = "Coinbase Wallet"; rdns = "com.coinbase.wallet"; }
+      else if (p.isOkxWallet || p.isOKExWallet) { name = "OKX Wallet"; rdns = "com.okex.wallet"; }
+      else if (p.isBraveWallet) { name = "Brave Wallet"; rdns = "com.brave.wallet"; }
+      else if (p.isTrust) { name = "Trust Wallet"; rdns = "com.trustwallet.app"; }
+      else if (p.isBitKeep || p.isBitget) { name = "Bitget Wallet"; rdns = "com.bitget.web3"; }
+      list.push({ info: { name: name, rdns: rdns, uuid: "legacy-" + rdns, icon: "" }, provider: p, source: "injected" });
+    });
+    return list;
+  }
+
+  function matchCatalogProvider(entry, detected) {
+    var rdns = (entry.rdns || "").toLowerCase();
+    var name = (entry.name || "").toLowerCase();
+    for (var i = 0; i < detected.length; i++) {
+      var d = detected[i];
+      var dr = ((d.info && d.info.rdns) || "").toLowerCase();
+      var dn = ((d.info && d.info.name) || "").toLowerCase();
+      if (rdns && dr === rdns) return d;
+      if (name && dn.indexOf(name.split(" ")[0]) !== -1) return d;
+    }
+    return null;
+  }
+
+  function buildWalletMenuItems() {
+    discoverEip6963Providers();
+    var detected = state.eip6963.slice();
+    if (!detected.length) detected = legacyProviderEntries();
+
+    var items = [];
+    var used = {};
+
+    // 1) Detected providers first (installed / available now)
+    detected.forEach(function (d) {
+      var key = (d.info && (d.info.rdns || d.info.uuid || d.info.name)) || Math.random();
+      used[String(key).toLowerCase()] = true;
+      items.push({
+        kind: "provider",
+        name: (d.info && d.info.name) || "Wallet",
+        rdns: (d.info && d.info.rdns) || "",
+        iconUrl: (d.info && d.info.icon) || "",
+        iconText: ((d.info && d.info.name) || "?").charAt(0),
+        provider: d.provider,
+        info: d.info,
+        badge: t("已检测到", "Detected"),
+      });
+    });
+
+    // 2) Full catalog: if not already listed, show install / open option
+    WALLET_CATALOG.forEach(function (entry) {
+      var matched = matchCatalogProvider(entry, detected);
+      if (matched) return; // already in detected list
+      items.push({
+        kind: "install",
+        id: entry.id,
+        name: entry.name,
+        rdns: entry.rdns,
+        iconText: entry.icon || entry.name.charAt(0),
+        install: entry.install,
+        badge: t("安装 / 打开", "Install / open"),
+      });
+    });
+
+    // 3) WalletConnect slot only when project ID exists
+    if (typeof WALLETCONNECT_PROJECT_ID === "string" && WALLETCONNECT_PROJECT_ID.trim()) {
+      items.push({
+        kind: "walletconnect",
+        name: "WalletConnect",
+        rdns: "walletconnect",
+        iconText: "W",
+        badge: t("扫码", "QR"),
+      });
+    }
+
+    return items;
   }
 
   function randomNonce() {
@@ -466,16 +493,13 @@
     if (labelEl) labelEl.hidden = false;
   }
 
-  function getWalletModal() {
-    return document.getElementById("wallet-modal");
-  }
+  function getWalletModal() { return document.getElementById("wallet-modal"); }
 
   function closeWalletModal() {
     var modal = getWalletModal();
     if (!modal) return;
-    if (typeof modal.close === "function" && modal.open) {
-      modal.close();
-    } else {
+    if (typeof modal.close === "function" && modal.open) modal.close();
+    else {
       modal.hidden = true;
       modal.setAttribute("aria-hidden", "true");
       document.body.classList.remove("modal-open");
@@ -490,56 +514,59 @@
     if (!modal || !list) return;
 
     setWalletError("");
-    var choices = listWalletChoices();
+    var items = buildWalletMenuItems();
     list.innerHTML = "";
+    list.hidden = false;
+    if (empty) empty.hidden = true;
 
-    if (!choices.length) {
-      if (empty) empty.hidden = false;
-      list.hidden = true;
-    } else {
-      if (empty) empty.hidden = true;
-      list.hidden = false;
-      choices.forEach(function (choice, index) {
-        var li = document.createElement("li");
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "wallet-choice";
-        btn.setAttribute("data-wallet-index", String(index));
-        var icon = choice.info && choice.info.icon
-          ? '<img class="wallet-choice__icon" src="' + escapeHtml(choice.info.icon) + '" alt="" width="28" height="28" loading="lazy">'
-          : '<span class="wallet-choice__icon wallet-choice__icon--fallback" aria-hidden="true">' + escapeHtml((choice.info.name || "?").charAt(0)) + "</span>";
-        btn.innerHTML =
-          icon +
-          '<span class="wallet-choice__meta">' +
-            '<span class="wallet-choice__name">' + escapeHtml(choice.info.name || "Wallet") + "</span>" +
-            '<span class="wallet-choice__rdns">' + escapeHtml(choice.info.rdns || choice.source || "") + "</span>" +
-          "</span>" +
-          '<span class="wallet-choice__go" aria-hidden="true">→</span>';
+    items.forEach(function (item) {
+      var li = document.createElement("li");
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "wallet-choice" + (item.kind === "install" ? " wallet-choice--install" : "");
+      var iconHtml = item.iconUrl
+        ? '<img class="wallet-choice__icon" src="' + escapeHtml(item.iconUrl) + '" alt="" width="28" height="28" loading="lazy">'
+        : '<span class="wallet-choice__icon wallet-choice__icon--fallback" aria-hidden="true">' + escapeHtml(item.iconText || "?") + "</span>";
+      btn.innerHTML =
+        iconHtml +
+        '<span class="wallet-choice__meta">' +
+          '<span class="wallet-choice__name">' + escapeHtml(item.name) + "</span>" +
+          '<span class="wallet-choice__rdns">' + escapeHtml(item.badge || item.rdns || "") + "</span>" +
+        "</span>" +
+        '<span class="wallet-choice__go" aria-hidden="true">' + (item.kind === "install" ? "↗" : "→") + "</span>";
+
+      if (item.kind === "provider") {
+        btn.addEventListener("click", function () { loginWithProvider(item); });
+      } else if (item.kind === "install") {
         btn.addEventListener("click", function () {
-          connectWithProvider(choice);
+          window.open(item.install, "_blank", "noopener,noreferrer");
         });
-        li.appendChild(btn);
-        list.appendChild(li);
-      });
-    }
+      } else if (item.kind === "walletconnect") {
+        btn.addEventListener("click", function () {
+          setWalletError(t(
+            "WalletConnect project ID 已配置，但本预览版尚未接入扫码 SDK。请先用浏览器扩展钱包。",
+            "WalletConnect project ID is set, but the QR SDK is not wired in this preview. Use a browser extension wallet first."
+          ));
+          closeWalletModal();
+        });
+      }
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
 
     if (wcNote) {
-      if (walletConnectAvailable()) {
-        wcNote.hidden = false;
+      if (typeof WALLETCONNECT_PROJECT_ID === "string" && WALLETCONNECT_PROJECT_ID.trim()) {
         wcNote.textContent = t(
-          "WalletConnect 已配置。扫码 / 手机钱包可在后续版本启用。",
-          "WalletConnect project ID is set. QR / mobile wallets can be enabled in a later build."
+          "WalletConnect project ID 已配置。完整扫码 SDK 可在后续接入。",
+          "WalletConnect project ID is configured. Full QR SDK can be wired later."
         );
       } else {
-        wcNote.hidden = false;
         wcNote.textContent = t(
-          "WalletConnect / 手机钱包链接需要 Reown project ID，当前未配置，故不提供扫码入口。",
-          "WalletConnect / mobile wallet linking needs a Reown project ID. None is configured, so QR is omitted."
+          "WalletConnect / 手机扫码需要 Reown project ID，当前未配置，故不提供扫码入口。未安装的钱包可点「安装 / 打开」。",
+          "WalletConnect / mobile QR needs a Reown project ID (not set), so QR is omitted. Uninstalled wallets offer Install / open."
         );
       }
     }
-
-    modal._oaoChoices = choices;
 
     if (typeof modal.showModal === "function") {
       if (!modal.open) modal.showModal();
@@ -550,192 +577,130 @@
     }
   }
 
-  function beginConnectFlow() {
+  function beginLoginFlow() {
+    if (state.loggedIn) return;
     openWalletModal();
   }
 
-  async function connectWithProvider(choice) {
-    if (!choice || !choice.provider) return;
+  function isUserRejected(err) {
+    var code = err && (err.code || err.message);
+    return code === 4001 || String(code).indexOf("rejected") !== -1 || String(code).indexOf("denied") !== -1 || String(code).indexOf("User rejected") !== -1;
+  }
+
+  async function loginWithProvider(item) {
+    if (!item || !item.provider) return;
     closeWalletModal();
     setWalletError("");
-    var btnCard = document.getElementById("wallet-btn-card");
-    var btn = document.getElementById("wallet-btn");
-    if (btnCard) btnCard.disabled = true;
-    if (btn) btn.disabled = true;
+    setBusy(true);
 
-    state.provider = choice.provider;
-    state.providerInfo = choice.info || null;
-    // Do not mark connected until accounts are returned.
-    state.connected = false;
-    state.loggedIn = false;
+    // Never show logged-in UI until signature succeeds.
+    state.provider = item.provider;
+    state.providerInfo = item.info || { name: item.name, rdns: item.rdns };
     state.address = null;
     state.ensName = null;
+    state.loggedIn = false;
     refreshWalletLabels();
 
     try {
-      var address = await requestAccounts(choice.provider);
+      var address = await requestAccounts(item.provider);
+      var message = buildLoginMessage(address);
+      var signature = await personalSign(item.provider, address, message);
+
       var ensName = await resolveEnsName(address);
       state.address = address;
       state.ensName = ensName;
-      state.connected = true;
-      state.loggedIn = false;
-      saveConnectSession();
-      clearAuthSession();
-      refreshWalletLabels();
-
-      var input = document.getElementById("scanner-input");
-      if (input && !input.value) input.value = state.ensName || state.address;
-
-      // ENS App–like: after connect, promptly ask to authenticate (sign in).
-      // If the user cancels signing, remain connected (not verified).
-      await authenticateLogin({ fromConnect: true });
-    } catch (err) {
-      var code = err && (err.code || err.message);
-      var rejected = code === 4001 || String(code).indexOf("rejected") !== -1 || String(code).indexOf("denied") !== -1 || String(code).indexOf("User rejected") !== -1;
-      if (rejected) {
-        setWalletError(t("你取消了钱包连接。", "You cancelled the wallet connection."));
-      } else if (String(code) === "no_accounts") {
-        setWalletError(t("钱包未返回账户。", "Wallet returned no accounts."));
-      } else {
-        setWalletError(t("连接失败：", "Connection failed: ") + (err && err.message ? err.message : String(err)));
-      }
-      resetWalletState({ keepError: true });
-    } finally {
-      if (btnCard) btnCard.disabled = false;
-      if (btn) btn.disabled = false;
-      refreshWalletLabels();
-    }
-  }
-
-  async function authenticateLogin(opts) {
-    opts = opts || {};
-    if (!state.provider || !state.address || !state.connected) {
-      setWalletError(t("请先连接钱包。", "Connect a wallet first."));
-      return;
-    }
-    setWalletError("");
-    var btnSign = document.getElementById("wallet-sign-btn");
-    var btnCard = document.getElementById("wallet-btn-card");
-    if (btnSign) btnSign.disabled = true;
-    if (btnCard) btnCard.disabled = true;
-
-    try {
-      var message = buildLoginMessage(state.address);
-      var signature = await personalSign(state.provider, state.address, message);
       state.loggedIn = true;
-      saveAuthSession();
-      saveConnectSession();
+      saveLoginSession();
       refreshWalletLabels();
 
       try {
-        var result = await postLogin(state.address, message, signature);
-        if (result && typeof result.uniqueLogins === "number") {
-          showLoginCount(result.uniqueLogins);
-        }
+        var result = await postLogin(address, message, signature);
+        if (result && typeof result.uniqueLogins === "number") showLoginCount(result.uniqueLogins);
       } catch (apiErr) {
         setWalletError(t(
-          "已完成签名验证，但登录计数服务暂不可用（" + (apiErr.message || "offline") + "）。",
-          "Signature verified, but the login-count API is unavailable (" + (apiErr.message || "offline") + ")."
+          "已登录，但登录计数服务暂不可用（" + (apiErr.message || "offline") + "）。",
+          "Signed in, but the login-count API is unavailable (" + (apiErr.message || "offline") + ")."
         ));
       }
     } catch (err) {
-      var code = err && (err.code || err.message);
-      var rejected = code === 4001 || String(code).indexOf("rejected") !== -1 || String(code).indexOf("denied") !== -1 || String(code).indexOf("User rejected") !== -1;
-      if (rejected) {
-        setWalletError(t(
-          opts.fromConnect
-            ? "已连接钱包。你取消了签名，因此尚未完成验证登录。"
-            : "你取消了签名。钱包仍保持连接。",
-          opts.fromConnect
-            ? "Wallet connected. You cancelled the signature, so verification is not complete."
-            : "You cancelled the signature. The wallet stays connected."
-        ));
+      if (isUserRejected(err)) {
+        setWalletError(t("你取消了登录。", "You cancelled sign-in."));
+      } else if (String(err && err.message) === "no_accounts") {
+        setWalletError(t("钱包未返回账户。", "Wallet returned no accounts."));
       } else {
-        setWalletError(t("签名失败：", "Sign-in failed: ") + (err && err.message ? err.message : String(err)));
+        setWalletError(t("登录失败：", "Sign-in failed: ") + (err && err.message ? err.message : String(err)));
       }
-      state.loggedIn = false;
-      clearAuthSession();
-      refreshWalletLabels();
+      // Full rollback — no half-connected state.
+      resetToLoggedOut({ keepError: true });
     } finally {
-      if (btnSign) btnSign.disabled = false;
-      if (btnCard) btnCard.disabled = false;
+      setBusy(false);
+      refreshWalletLabels();
     }
   }
 
-  function disconnectWallet() {
-    resetWalletState();
+  async function signOut() {
+    setWalletError("");
+    var provider = state.provider;
+    // Best-effort revoke (MetaMask etc.); ignore failures.
+    if (provider && typeof provider.request === "function") {
+      try {
+        await provider.request({
+          method: "wallet_revokePermissions",
+          params: [{ eth_accounts: {} }],
+        });
+      } catch (e) {}
+    }
+    resetToLoggedOut();
   }
 
-  async function restoreFromWalletIfAuthorized() {
-    // ENS-like reconnect: if this origin already has an authorized account,
-    // show Connected (not Verified) without a popup. Never invent a connected state.
-    var choices = listWalletChoices();
-    if (!choices.length) {
-      // Fall back to session-only UI restore for authenticated visit (no fake connect).
-      try {
-        var rawAuth = sessionStorage.getItem(SESSION_KEY);
-        if (rawAuth) {
-          // Without a live provider we cannot honestly show connected; clear stale auth.
-          clearAuthSession();
-        }
-      } catch (e) {}
+  async function restoreLoginIfPossible() {
+    // Restore logged-in UI only if:
+    //  - this tab has a prior successful signature session, AND
+    //  - eth_accounts still authorizes the same address (no selectedAddress inventing).
+    var raw = null;
+    try { raw = sessionStorage.getItem(SESSION_KEY); } catch (e) {}
+    if (!raw) {
+      resetToLoggedOut();
+      return;
+    }
+    var data = null;
+    try { data = JSON.parse(raw); } catch (e) {}
+    if (!data || data.loggedIn !== true || typeof data.address !== "string" || !data.address) {
+      clearLoginSession();
+      resetToLoggedOut();
       return;
     }
 
-    // Prefer provider matching last connect session rdns, else first available.
-    var preferredRdns = null;
-    try {
-      var rawConn = sessionStorage.getItem(CONNECT_KEY);
-      if (rawConn) {
-        var conn = JSON.parse(rawConn);
-        if (conn && conn.rdns) preferredRdns = conn.rdns;
-      }
-    } catch (e) {}
+    discoverEip6963Providers();
+    var detected = state.eip6963.slice();
+    if (!detected.length) detected = legacyProviderEntries();
+    if (!detected.length) {
+      clearLoginSession();
+      resetToLoggedOut();
+      return;
+    }
 
     var choice = null;
-    if (preferredRdns) {
-      for (var i = 0; i < choices.length; i++) {
-        if (choices[i].info && choices[i].info.rdns === preferredRdns) {
-          choice = choices[i];
-          break;
-        }
+    if (data.rdns) {
+      for (var i = 0; i < detected.length; i++) {
+        if (detected[i].info && detected[i].info.rdns === data.rdns) { choice = detected[i]; break; }
       }
     }
-    if (!choice) choice = choices[0];
+    if (!choice) choice = detected[0];
 
     state.provider = choice.provider;
     state.providerInfo = choice.info || null;
     var address = await readAccounts(choice.provider);
-    if (!address) {
-      // No prior authorization for this origin — stay disconnected.
-      resetWalletState({ keepProvider: true });
-      state.provider = null;
-      state.providerInfo = null;
+    if (!address || address.toLowerCase() !== data.address.toLowerCase()) {
+      clearLoginSession();
+      resetToLoggedOut();
       return;
     }
 
     state.address = address;
-    state.ensName = await resolveEnsName(address);
-    state.connected = true;
-    state.loggedIn = false;
-    saveConnectSession();
-
-    // Restore verified UI only if this tab already completed signature for the same address.
-    try {
-      var raw = sessionStorage.getItem(SESSION_KEY);
-      if (raw) {
-        var data = JSON.parse(raw);
-        if (data && data.loggedIn === true && typeof data.address === "string" &&
-            data.address.toLowerCase() === address.toLowerCase()) {
-          state.loggedIn = true;
-          if (data.ensName) state.ensName = data.ensName;
-        } else {
-          clearAuthSession();
-        }
-      }
-    } catch (e) {
-      clearAuthSession();
-    }
+    state.ensName = data.ensName || (await resolveEnsName(address));
+    state.loggedIn = true;
+    saveLoginSession();
     refreshWalletLabels();
   }
 
@@ -1186,12 +1151,10 @@
 
   var walletBtn = document.getElementById("wallet-btn");
   var walletBtnCard = document.getElementById("wallet-btn-card");
-  var walletSignBtn = document.getElementById("wallet-sign-btn");
-  var walletDisconnect = document.getElementById("wallet-disconnect");
-  if (walletBtn) walletBtn.addEventListener("click", beginConnectFlow);
-  if (walletBtnCard) walletBtnCard.addEventListener("click", beginConnectFlow);
-  if (walletSignBtn) walletSignBtn.addEventListener("click", function () { authenticateLogin({}); });
-  if (walletDisconnect) walletDisconnect.addEventListener("click", disconnectWallet);
+  var walletLogout = document.getElementById("wallet-logout");
+  if (walletBtn) walletBtn.addEventListener("click", beginLoginFlow);
+  if (walletBtnCard) walletBtnCard.addEventListener("click", beginLoginFlow);
+  if (walletLogout) walletLogout.addEventListener("click", function () { signOut(); });
 
   var walletModal = document.getElementById("wallet-modal");
   var walletModalClose = document.getElementById("wallet-modal-close");
@@ -1215,10 +1178,14 @@
     });
   }
 
-  // ENS-like: restore Connected only if eth_accounts already authorized this origin.
-  // Verified (loggedIn) only from a prior successful signature in this tab for the same address.
-  // Never use selectedAddress alone; never invent a connected state.
-  restoreFromWalletIfAuthorized().finally(function () {
+  // Ensure scanner is not prefilled with a personal ENS/address.
+  var scanInput = document.getElementById("scanner-input");
+  if (scanInput && scanInput.value) {
+    var v = scanInput.value.trim().toLowerCase();
+    if (v === "oao.eth" || v.indexOf("0x") === 0) scanInput.value = "";
+  }
+
+  restoreLoginIfPossible().finally(function () {
     fetchLoginStats();
     refreshWalletLabels();
   });
@@ -1229,5 +1196,6 @@
     LOGIN_API_BASE: LOGIN_API_BASE,
     MCP_ENDPOINT: MCP_ENDPOINT,
     WALLETCONNECT_PROJECT_ID: WALLETCONNECT_PROJECT_ID,
+    WALLET_CATALOG: WALLET_CATALOG,
   };
 })();

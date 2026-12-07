@@ -13,7 +13,7 @@
   <meta property="og:url" content="https://wh9007.github.io/oao-platform/">
   <meta name="twitter:card" content="summary_large_image">
   <title data-i18n data-zh="OAO · oao.eth" data-en="OAO · oao.eth">OAO · oao.eth</title>
-  <link rel="stylesheet" href="./css/styles.css?v=20261207d">
+  <link rel="stylesheet" href="./css/styles.css?v=20261207e">
   <meta name="theme-color" id="theme-color-dynamic" content="#f5f5f7">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000000'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' font-family='system-ui,sans-serif' font-size='26' font-weight='700' fill='%23f5f5f7'%3EO%3C/text%3E%3C/svg%3E">
   <script>
@@ -69,6 +69,10 @@
           if (el.tagName === "TITLE") document.title = value;
           else el.textContent = value;
         });
+        document.querySelectorAll("[data-i18n-placeholder]").forEach(function (el) {
+          var ph = el.getAttribute(next === "en" ? "data-ph-en" : "data-ph-zh");
+          if (ph != null) el.setAttribute("placeholder", ph);
+        });
         document.querySelectorAll("[data-i18n-aria]").forEach(function (el) {
           var value = el.getAttribute("data-aria-" + next);
           if (value != null) el.setAttribute("aria-label", value);
@@ -123,7 +127,7 @@
       <nav class="nav" aria-label="Primary">
         <a href="#space" data-i18n data-zh="空间" data-en="Space">空间</a>
         <a href="#scanner" data-i18n data-zh="扫描" data-en="Scan">扫描</a>
-        <a href="#login" data-i18n data-zh="连接" data-en="Connect">连接</a>
+        <a href="#login" data-i18n data-zh="登录" data-en="Sign in">登录</a>
         <a href="#about" data-i18n data-zh="关于" data-en="About">关于</a>
       </nav>
 
@@ -138,7 +142,7 @@
           <button type="button" class="seg__btn" data-set-lang="en" aria-pressed="false">EN</button>
         </div>
         <button type="button" class="btn btn--soft wallet-btn" id="wallet-btn"
-          data-i18n data-zh="连接钱包" data-en="Connect">连接钱包</button>
+          data-i18n data-zh="连接登录" data-en="Sign in">连接登录</button>
         <a class="btn btn--primary topbar__cta"
            href="https://decentraland.org/jump?realm=oao.dcl.eth&position=94,41"
            target="_blank" rel="noopener noreferrer"
@@ -267,42 +271,40 @@
     <section id="login" class="login-band">
       <div class="shell login-band__inner reveal">
         <div class="login-band__copy">
-          <h2 class="login-band__title" data-i18n data-zh="连接钱包" data-en="Connect a wallet">连接钱包</h2>
+          <h2 class="login-band__title" data-i18n data-zh="连接登录" data-en="Sign in">连接登录</h2>
           <p class="login-band__desc" data-i18n
-            data-zh="流程对齐常见 ENS App 体验：先选择钱包并批准连接，再签名完成验证。连接后可显示 ENS 名或地址；仅签名成功后计入登录人数。浏览、进入空间与扫描不要求连接。"
-            data-en="The flow mirrors the common ENS App pattern: choose a wallet and approve the connection, then sign to verify. After connecting, your ENS name or address can appear; only a successful signature counts toward logins. Browse, enter the space, and scan without connecting.">
-            流程对齐常见 ENS App 体验：先选择钱包并批准连接，再签名完成验证。连接后可显示 ENS 名或地址；仅签名成功后计入登录人数。浏览、进入空间与扫描不要求连接。
+            data-zh="一套完整流程：选择钱包、批准连接、签名验证。全部成功后才算登录，并显示 ENS 名或地址；可随时退出。浏览、进入空间与扫描不要求登录。"
+            data-en="One complete flow: choose a wallet, approve the connection, and sign. Only then are you signed in, with your ENS name or address shown; you can sign out anytime. Browse, enter the space, and scan without signing in.">
+            一套完整流程：选择钱包、批准连接、签名验证。全部成功后才算登录，并显示 ENS 名或地址；可随时退出。浏览、进入空间与扫描不要求登录。
           </p>
         </div>
-        <div class="login-band__panel" aria-label="Wallet connect">
+        <div class="login-band__panel" aria-label="Sign in">
           <p class="wallet-stage" id="wallet-stage"
             data-i18n
-            data-zh="状态：未连接。浏览、进入空间与扫描无需连接。"
-            data-en="Status: not connected. Browse, enter the space, and scan without connecting.">
-            状态：未连接。浏览、进入空间与扫描无需连接。
+            data-zh="一次完成：选择钱包 → 批准连接 → 签名验证。浏览、进入空间与扫描无需登录。"
+            data-en="One flow: choose a wallet → approve → sign. Browse, enter the space, and scan without signing in.">
+            一次完成：选择钱包 → 批准连接 → 签名验证。浏览、进入空间与扫描无需登录。
           </p>
           <div class="identity-card__row">
             <button type="button" class="btn btn--primary" id="wallet-btn-card"
-              data-i18n data-zh="连接钱包" data-en="Connect wallet">连接钱包</button>
-            <button type="button" class="btn btn--primary" id="wallet-sign-btn" hidden
-              data-i18n data-zh="签名登录" data-en="Sign in">签名登录</button>
-            <button type="button" class="btn btn--ghost" id="wallet-disconnect" hidden
-              data-i18n data-zh="断开连接" data-en="Disconnect">断开连接</button>
+              data-i18n data-zh="连接登录" data-en="Sign in">连接登录</button>
+            <button type="button" class="btn btn--ghost" id="wallet-logout" hidden
+              data-i18n data-zh="退出" data-en="Sign out">退出</button>
             <span class="identity-card__status" id="wallet-status"
-              data-i18n data-zh="未连接" data-en="Not connected">未连接</span>
+              data-i18n data-zh="未登录" data-en="Not signed in">未登录</span>
           </div>
           <p class="wallet-help" id="wallet-help" data-i18n
-            data-zh="将列出本机已安装的注入式钱包（MetaMask、Rabby、Coinbase、OKX 等）。手机请优先使用钱包内置浏览器打开本页。WalletConnect 扫码需单独配置 project ID。"
-            data-en="Lists injected wallets on this device (MetaMask, Rabby, Coinbase, OKX, and others). On mobile, open this page in a wallet browser first. WalletConnect QR requires a separate project ID.">
-            将列出本机已安装的注入式钱包（MetaMask、Rabby、Coinbase、OKX 等）。手机请优先使用钱包内置浏览器打开本页。WalletConnect 扫码需单独配置 project ID。
+            data-zh="弹窗将列出已检测钱包，以及 MetaMask、Rabby、Coinbase、Rainbow、OKX、Trust、Brave、Phantom、Bitget 等常见选项。未安装的可跳转安装。手机可优先使用钱包内置浏览器。"
+            data-en="The modal lists detected wallets plus common options such as MetaMask, Rabby, Coinbase, Rainbow, OKX, Trust, Brave, Phantom, and Bitget. Uninstalled wallets link to install pages. On mobile, prefer a wallet’s built-in browser.">
+            弹窗将列出已检测钱包，以及 MetaMask、Rabby、Coinbase、Rainbow、OKX、Trust、Brave、Phantom、Bitget 等常见选项。未安装的可跳转安装。手机可优先使用钱包内置浏览器。
           </p>
           <p class="wallet-error" id="wallet-error" hidden></p>
           <div class="login-count" id="login-count">
             <span class="login-count__pending" id="login-count-pending"
-              data-i18n data-zh="验证登录计数即将开启" data-en="Verified login count coming online">验证登录计数即将开启</span>
+              data-i18n data-zh="登录计数即将开启" data-en="Login count coming online">登录计数即将开启</span>
             <span class="login-count__value" id="login-count-value" hidden>0</span>
             <span class="login-count__label" id="login-count-label" hidden
-              data-i18n data-zh="人已完成签名验证" data-en="unique verified sign-ins">人已完成签名验证</span>
+              data-i18n data-zh="人已完成登录" data-en="unique signed-in users">人已完成登录</span>
           </div>
         </div>
       </div>
@@ -327,7 +329,7 @@
             <div class="field">
               <label for="scanner-input" data-i18n data-zh="ENS 或地址" data-en="ENS or address">ENS 或地址</label>
               <input class="field__control" id="scanner-input" name="input" type="text"
-                     value="oao.eth" placeholder="oao.eth / 0x…" spellcheck="false" inputmode="text" maxlength="128" autocomplete="off">
+                     value="" placeholder="输入 ENS 名称或地址" data-i18n-placeholder data-ph-zh="输入 ENS 名称或地址" data-ph-en="Enter an ENS name or address" spellcheck="false" inputmode="text" maxlength="128" autocomplete="off">
             </div>
             <button type="submit" class="btn btn--primary" id="scanner-submit">
               <span id="scanner-submit-label" data-i18n data-zh="扫描" data-en="Scan">扫描</span>
@@ -492,30 +494,24 @@
     <div class="wallet-modal__panel">
       <header class="wallet-modal__head">
         <h2 class="wallet-modal__title" id="wallet-modal-title" data-i18n
-          data-zh="连接钱包"
-          data-en="Connect a wallet">连接钱包</h2>
+          data-zh="连接登录"
+          data-en="Sign in">连接登录</h2>
         <button type="button" class="wallet-modal__close" id="wallet-modal-close" aria-label="Close"
           data-i18n-aria data-aria-zh="关闭" data-aria-en="Close">×</button>
       </header>
       <p class="wallet-modal__lead" data-i18n
-        data-zh="选择已安装的钱包并批准连接。连接成功后，将提示你签名以完成验证（免费，不授权转账）。"
-        data-en="Choose an installed wallet and approve the connection. After connecting, you will be asked to sign in to verify (free; no spending approval).">
-        选择已安装的钱包并批准连接。连接成功后，将提示你签名以完成验证（免费，不授权转账）。
+        data-zh="选择钱包后，将连续完成连接与签名验证（免费，不授权转账）。取消任一步都会退出本次登录。"
+        data-en="After you choose a wallet, connection and signature run as one sign-in (free; no spending approval). Cancelling either step aborts login.">
+        选择钱包后，将连续完成连接与签名验证（免费，不授权转账）。取消任一步都会退出本次登录。
       </p>
       <ul class="wallet-modal__list" id="wallet-provider-list"></ul>
-      <p class="wallet-modal__empty" id="wallet-modal-empty" hidden data-i18n
-        data-zh="未检测到注入式钱包。请安装 MetaMask、Rabby、Coinbase 或 OKX 等扩展，或在手机钱包内置浏览器中打开本页。"
-        data-en="No injected wallet detected. Install MetaMask, Rabby, Coinbase, or OKX—or open this page in a mobile wallet browser.">
-        未检测到注入式钱包。请安装 MetaMask、Rabby、Coinbase 或 OKX 等扩展，或在手机钱包内置浏览器中打开本页。
-      </p>
-      <p class="wallet-modal__footnote" id="wallet-modal-wc" data-i18n
-        data-zh="WalletConnect / 手机钱包链接需要 Reown project ID，当前未配置，故不提供扫码入口。"
-        data-en="WalletConnect / mobile wallet linking needs a Reown project ID. None is configured, so QR is omitted.">
-        WalletConnect / 手机钱包链接需要 Reown project ID，当前未配置，故不提供扫码入口。
+      <p class="wallet-modal__empty" id="wallet-modal-empty" hidden></p>
+      <p class="wallet-modal__footnote" id="wallet-modal-wc">
+        WalletConnect / 手机扫码需要 Reown project ID，当前未配置，故不提供扫码入口。未安装的钱包可点「安装 / 打开」。
       </p>
     </div>
   </dialog>
 
-  <script src="./js/main.js?v=20261207d" defer></script>
+  <script src="./js/main.js?v=20261207e" defer></script>
 </body>
 </html>
