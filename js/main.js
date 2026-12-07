@@ -94,6 +94,10 @@
       var value = el.getAttribute("data-aria-" + next);
       if (value != null) el.setAttribute("aria-label", value);
     });
+    document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
+      var value = el.getAttribute(next === "en" ? "data-title-en" : "data-title-zh");
+      if (value != null) el.setAttribute("title", value);
+    });
 
     langButtons.forEach(function (btn) {
       btn.setAttribute("aria-pressed", btn.getAttribute("data-set-lang") === next ? "true" : "false");

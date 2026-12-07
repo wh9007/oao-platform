@@ -8,12 +8,12 @@
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <meta name="description" content="OAO — 扎根 ENS、生长在 Decentraland 的 Web3 身份。oao.eth · oao.dcl.eth">
   <meta property="og:title" content="OAO · oao.eth">
-  <meta property="og:description" content="oao.eth 是入口；oao.dcl.eth 是第二层空间。">
+  <meta property="og:description" content="oao.eth 是入口，oao.dcl.eth 是世界。浏览、进入与身份扫描，无需连接钱包。">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://wh9007.github.io/oao-platform/">
   <meta name="twitter:card" content="summary_large_image">
   <title data-i18n data-zh="OAO · oao.eth" data-en="OAO · oao.eth">OAO · oao.eth</title>
-  <link rel="stylesheet" href="./css/styles.css?v=20261207m">
+  <link rel="stylesheet" href="./css/styles.css?v=20261207o">
   <meta name="theme-color" id="theme-color-dynamic" content="#f5f5f7">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000000'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' font-family='system-ui,sans-serif' font-size='26' font-weight='700' fill='%23f5f5f7'%3EO%3C/text%3E%3C/svg%3E">
   <script>
@@ -158,14 +158,14 @@
         <p class="hero__kicker reveal">oao.eth · oao.dcl.eth</p>
         <h1 class="hero__title reveal" id="hero-title">OAO</h1>
         <p class="hero__sub reveal" data-i18n
-          data-zh="扎根 ENS，生长在 Decentraland 的 Web3 身份。"
+          data-zh="扎根 ENS、生长在 Decentraland 的 Web3 身份"
           data-en="A Web3 identity rooted in ENS and growing in Decentraland.">
-          扎根 ENS，生长在 Decentraland 的 Web3 身份。
+          扎根 ENS、生长在 Decentraland 的 Web3 身份
         </p>
         <p class="hero__lead reveal" data-i18n
-          data-zh="oao.eth 是可被找到的入口；Decentraland 中的 oao.dcl.eth 是第二层空间。打开本页，再进入空间——无需四处查找坐标。浏览、进入空间与身份扫描均不要求连接钱包。"
-          data-en="oao.eth is a findable entrance; oao.dcl.eth in Decentraland is the second layer. Open this page, then enter the space—no hunting for coordinates. Browsing, entering the space, and identity scanning do not require a wallet.">
-          oao.eth 是可被找到的入口；Decentraland 中的 oao.dcl.eth 是第二层空间。打开本页，再进入空间——无需四处查找坐标。浏览、进入空间与身份扫描均不要求连接钱包。
+          data-zh="oao.eth 是入口，oao.dcl.eth 是世界。打开本页，即可进入空间。浏览、进入与身份扫描，无需连接钱包。"
+          data-en="oao.eth is the entrance, oao.dcl.eth is the world. Open this page, and you can enter the space. Browsing, entering, and identity scanning do not require a wallet.">
+          oao.eth 是入口，oao.dcl.eth 是世界。打开本页，即可进入空间。浏览、进入与身份扫描，无需连接钱包。
         </p>
         <div class="hero__actions reveal">
           <a class="btn btn--primary btn--lg"
@@ -174,20 +174,28 @@
             <span data-i18n data-zh="进入 oao.dcl.eth" data-en="Enter oao.dcl.eth">进入 oao.dcl.eth</span>
             <span class="btn__glyph" aria-hidden="true">↗</span>
           </a>
-          <a class="btn btn--ghost btn--lg"
-             href="https://decentraland.org/invite/OAO"
-             target="_blank" rel="noopener noreferrer">
-            <span data-i18n data-zh="加入 Decentraland" data-en="Join Decentraland">加入 Decentraland</span>
-            <span class="btn__glyph" aria-hidden="true">↗</span>
-          </a>
+          <div class="hero__invite">
+            <a class="btn btn--ghost btn--lg"
+               href="https://decentraland.org/invite/OAO"
+               target="_blank" rel="noopener noreferrer"
+               aria-describedby="invite-tip">
+              <span data-i18n data-zh="加入 Decentraland" data-en="Join Decentraland">加入 Decentraland</span>
+              <span class="btn__glyph" aria-hidden="true">↗</span>
+            </a>
+            <p class="hero__invite-tip" id="invite-tip" role="tooltip" data-i18n
+              data-zh="此为官方邀请链接。新用户请用电脑打开，完成注册并进入创世城后邀请生效。推荐奖励发放给邀请人。"
+              data-en="This is the official invite link. New users should open it on a computer, create an account, and enter Genesis City for the invite to count. Referral rewards go to the inviter.">
+              此为官方邀请链接。新用户请用电脑打开，完成注册并进入创世城后邀请生效。推荐奖励发放给邀请人。
+            </p>
+          </div>
           <a class="btn btn--ghost btn--lg" href="#scanner">
             <span data-i18n data-zh="ENS 身份扫描" data-en="ENS identity scan">ENS 身份扫描</span>
           </a>
         </div>
-        <p class="hero__invite-note reveal" data-i18n
-          data-zh="此为官方邀请链接。新用户请用电脑打开，完成注册并进入创世城后邀请生效。推荐奖励发放给邀请人。"
-          data-en="This is the official invite link. New users should open it on a computer, create an account, and enter Genesis City for the invite to count. Referral rewards go to the inviter.">
-          此为官方邀请链接。新用户请用电脑打开，完成注册并进入创世城后邀请生效。推荐奖励发放给邀请人。
+        <p class="hero__invite-short reveal" data-i18n
+          data-zh="官方邀请，请用电脑打开"
+          data-en="Official invite. Please open on a computer.">
+          官方邀请，请用电脑打开
         </p>
       </div>
 
@@ -432,15 +440,19 @@
           <li class="rail__item reveal">
             <a class="rail__link"
                href="https://decentraland.org/invite/OAO"
-               target="_blank" rel="noopener noreferrer">
+               target="_blank" rel="noopener noreferrer"
+               data-i18n-title
+               data-title-zh="此为官方邀请链接。新用户请用电脑打开，完成注册并进入创世城后邀请生效。推荐奖励发放给邀请人。"
+               data-title-en="This is the official invite link. New users should open it on a computer, create an account, and enter Genesis City for the invite to count. Referral rewards go to the inviter."
+               title="此为官方邀请链接。新用户请用电脑打开，完成注册并进入创世城后邀请生效。推荐奖励发放给邀请人。">
               <span class="rail__index">02</span>
               <span class="rail__body">
                 <span class="rail__label" data-i18n data-zh="加入 Decentraland" data-en="Join Decentraland">加入 Decentraland</span>
                 <span class="rail__meta">decentraland.org/invite/OAO</span>
                 <span class="rail__note" data-i18n
-                  data-zh="此为官方邀请链接。新用户请用电脑打开，完成注册并进入创世城后邀请生效。推荐奖励发放给邀请人。"
-                  data-en="This is the official invite link. New users should open it on a computer, create an account, and enter Genesis City for the invite to count. Referral rewards go to the inviter.">
-                  此为官方邀请链接。新用户请用电脑打开，完成注册并进入创世城后邀请生效。推荐奖励发放给邀请人。
+                  data-zh="官方邀请，请用电脑打开"
+                  data-en="Official invite. Please open on a computer.">
+                  官方邀请，请用电脑打开
                 </span>
               </span>
               <span class="rail__arrow" aria-hidden="true">↗</span>
@@ -583,6 +595,6 @@
     </div>
   </dialog>
 
-  <script src="./js/main.js?v=20261207m" defer></script>
+  <script src="./js/main.js?v=20261207o" defer></script>
 </body>
 </html>

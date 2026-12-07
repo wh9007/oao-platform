@@ -343,19 +343,38 @@ input, textarea, select { font: inherit; color: inherit; }
   background: var(--inverse-bg);
   color: var(--inverse-ink);
 }
-.btn--primary:hover:not(:disabled) { opacity: 0.9; }
+.btn--primary:hover:not(:disabled),
+.btn--primary:focus-visible:not(:disabled),
+.btn--primary.is-hover {
+  background: var(--bg-elevated);
+  color: var(--ink);
+  border-color: var(--ink);
+  opacity: 1;
+}
 .btn--ghost {
   border-color: var(--line-strong);
-  background: transparent;
+  background: var(--bg-elevated);
   color: var(--ink);
 }
-.btn--ghost:hover:not(:disabled) { background: var(--panel); }
+.btn--ghost:hover:not(:disabled),
+.btn--ghost:focus-visible:not(:disabled),
+.btn--ghost.is-hover {
+  background: var(--inverse-bg);
+  color: var(--inverse-ink);
+  border-color: var(--inverse-bg);
+}
 .btn--soft {
   background: var(--panel);
   border-color: var(--line);
   color: var(--ink);
 }
-.btn--soft:hover:not(:disabled) { background: var(--panel-hover); }
+.btn--soft:hover:not(:disabled),
+.btn--soft:focus-visible:not(:disabled),
+.btn--soft.is-hover {
+  background: var(--inverse-bg);
+  color: var(--inverse-ink);
+  border-color: var(--inverse-bg);
+}
 .btn--lg {
   min-height: 2.85rem;
   padding: 0.7rem 1.35rem;
@@ -388,12 +407,12 @@ input, textarea, select { font: inherit; color: inherit; }
   color: var(--ink-muted);
 }
 .hero__title {
-  margin: 0 0 0.55rem;
+  margin: 0 0 0.4rem;
   font-family: var(--font-display);
-  font-size: var(--fs-64);
+  font-size: clamp(4.75rem, 16vw, 8rem);
   font-weight: 700;
-  letter-spacing: -0.055em;
-  line-height: 1.02;
+  letter-spacing: -0.07em;
+  line-height: 0.9;
 }
 .hero__sub {
   margin: 0 0 1rem;
@@ -413,6 +432,7 @@ input, textarea, select { font: inherit; color: inherit; }
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: flex-start;
   gap: 0.75rem;
   margin-bottom: 0.7rem;
 }
@@ -420,13 +440,52 @@ input, textarea, select { font: inherit; color: inherit; }
   max-width: 100%;
   text-align: center;
 }
-.hero__invite-note {
+.hero__invite {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.hero__invite-tip {
+  display: none;
+}
+.hero__invite-short {
   margin: 0 auto clamp(2.5rem, 6vw, 3.75rem);
   max-width: 28rem;
   font-size: var(--fs-12);
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--ink-muted);
   text-align: center;
+}
+@media (min-width: 720px) {
+  .hero__actions {
+    margin-bottom: clamp(2.5rem, 6vw, 3.75rem);
+  }
+  .hero__invite-short { display: none; }
+  .hero__invite-tip {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 0.6rem);
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 18.75rem;
+    margin: 0;
+    padding: 0.7rem 0.85rem;
+    border-radius: var(--radius-sm);
+    background: var(--inverse-bg);
+    color: var(--inverse-ink);
+    font-size: var(--fs-12);
+    line-height: 1.5;
+    text-align: left;
+    box-shadow: var(--shadow);
+    z-index: 6;
+  }
+  .hero__invite:hover .hero__invite-tip,
+  .hero__invite:focus-within .hero__invite-tip,
+  .hero__invite.is-hover .hero__invite-tip {
+    display: block;
+  }
 }
 
 .hero__shot {
