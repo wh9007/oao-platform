@@ -1171,16 +1171,20 @@
   }
 
 
-  /* —— Decentraland What's On (official All Events catalog) —— */
-  /* Official All Events (decentraland.org/events HomePage) uses:
-     GET /api/events?list=active&order=asc&limit=200  (CORS *) */
+  /* —— Decentraland What's On (date tabs + short card grid) —— */
+  /* Official All Events catalog:
+     GET /api/events?list=active&order=asc&limit=200  (CORS *)
+     UI groups by UTC+8 calendar day (like early OAO date strip / official day columns). */
   var DCL_EVENTS_API = "https://events.decentraland.org/api/events?list=active&order=asc&limit=200";
   var DCL_EVENTS_HOME = "oao.dcl.eth";
-  var WHATS_ON_PAGE_SIZE = 24;
+  var WHATS_ON_DAY_COUNT = 14;
+  var WHATS_ON_PAGE_SIZE = 6; // ~2 rows × 3 cols
+  var WHATS_ON_WINDOW = 7; // visible date tabs at once (desktop); track still scrollable
   var whatsOnCache = [];
   var whatsOnLoading = false;
   var whatsOnVisible = WHATS_ON_PAGE_SIZE;
-  var whatsOnFeaturedIds = {};
+  var whatsOnSelectedDay = ""; // YYYY-MM-DD in UTC+8
+  var whatsOnDateOffset = 0; // start index within 0..DAY_COUNT-1
 
   function isHomeEvent(ev) {
     if (!ev) return false;
@@ -1196,7 +1200,6 @@
   }
 
   function utc8Parts(ms) {
-    // Fixed UTC+8 display (user zone), independent of browser local TZ.
     var d = new Date(ms + 8 * 60 * 60 * 1000);
     return {
       y: d.getUTCFullYear(),
@@ -1209,6 +1212,30 @@
 
   function pad2(n) {
     return n < 10 ? "0" + n : String(n);
+  }
+
+  function dayKeyFromMs(ms) {
+    var p = utc8Parts(ms);
+    return p.y + "-" + pad2(p.m) + "-" + pad2(p.day);
+  }
+
+  function todayUtc8Key() {
+    return dayKeyFromMs(Date.now());
+  }
+
+  function addDaysToKey(key, n) {
+    var parts = String(key).split("-").map(Number);
+    // interpret key as a UTC+8 calendar date → UTC instant at that local midnight
+    var ms = Date.UTC(parts[0], parts[1] - 1, parts[2], 0, 0, 0) - 8 * 60 * 60 * 1000;
+    ms += n * 24 * 60 * 60 * 1000;
+    return dayKeyFromMs(ms);
+  }
+
+  function dayKeysFromToday(count) {
+    var keys = [];
+    var base = todayUtc8Key();
+    for (var i = 0; i < count; i++) keys.push(addDaysToKey(base, i));
+    return keys;
   }
 
   function formatUtc8DateTime(iso) {
@@ -1237,12 +1264,30 @@
     return ev && ev.id != null ? String(ev.id) : "";
   }
 
-  // Featured only: home first, then live, then soonest start.
-  function sortForFeatured(list) {
-    return list.slice().sort(function (a, b) {
-      var ha = isHomeEvent(a) ? 1 : 0;
-      var hb = isHomeEvent(b) ? 1 : 0;
-      if (hb !== ha) return hb - ha;
+  function eventDayKeys(ev) {
+    var keys = {};
+    var today = todayUtc8Key();
+    if (ev && ev.live) keys[today] = true;
+    var moments = [];
+    if (ev && ev.next_start_at) moments.push(ev.next_start_at);
+    if (ev && Array.isArray(ev.recurrent_dates)) {
+      ev.recurrent_dates.forEach(function (d) { moments.push(d); });
+    } else if (ev && ev.start_at) {
+      moments.push(ev.start_at);
+    }
+    moments.forEach(function (iso) {
+      var ms = Date.parse(iso || "");
+      if (Number.isFinite(ms)) keys[dayKeyFromMs(ms)] = true;
+    });
+    return Object.keys(keys);
+  }
+
+  function eventOnDay(ev, dayKey) {
+    return eventDayKeys(ev).indexOf(dayKey) !== -1;
+  }
+
+  function eventsForDay(all, dayKey) {
+    return (all || []).filter(function (ev) { return eventOnDay(ev, dayKey); }).slice().sort(function (a, b) {
       var la = a && a.live ? 1 : 0;
       var lb = b && b.live ? 1 : 0;
       if (lb !== la) return lb - la;
@@ -1250,9 +1295,38 @@
     });
   }
 
-  // All Events grid keeps official API order (order=asc).
-  function officialOrdered(list) {
-    return (list || []).slice();
+  function countsByDay(all, dayKeys) {
+    var map = {};
+    dayKeys.forEach(function (k) { map[k] = 0; });
+    (all || []).forEach(function (ev) {
+      eventDayKeys(ev).forEach(function (k) {
+        if (map[k] != null) map[k] += 1;
+      });
+    });
+    return map;
+  }
+
+  function pickDefaultDay(all, dayKeys) {
+    var today = dayKeys[0];
+    if (eventsForDay(all, today).length) return today;
+    for (var i = 0; i < dayKeys.length; i++) {
+      if (eventsForDay(all, dayKeys[i]).length) return dayKeys[i];
+    }
+    return today;
+  }
+
+  function pickFeatured(all, dayKey) {
+    // At most ONE featured card: prefer oao.dcl.eth (esp. live), else a live event that day / overall.
+    var pool = (all || []).slice();
+    var homeLive = pool.filter(function (e) { return isHomeEvent(e) && e.live; });
+    if (homeLive.length) return homeLive[0];
+    var home = pool.filter(isHomeEvent).sort(function (a, b) { return eventStartMs(a) - eventStartMs(b); });
+    if (home.length) return home[0];
+    var dayLive = eventsForDay(pool, dayKey).filter(function (e) { return e.live; });
+    if (dayLive.length) return dayLive[0];
+    var anyLive = pool.filter(function (e) { return e.live; });
+    if (anyLive.length) return anyLive[0];
+    return null;
   }
 
   function setWhatsOnStatus(text, isError) {
@@ -1266,6 +1340,21 @@
       el.removeAttribute("data-zh");
       el.removeAttribute("data-en");
     }
+  }
+
+  function formatDateTabLabel(dayKey, indexFromToday) {
+    if (indexFromToday === 0) return t("今日", "Today");
+    if (indexFromToday === 1) return t("明日", "Tomorrow");
+    var parts = dayKey.split("-").map(Number);
+    var weekdaysZh = ["日", "一", "二", "三", "四", "五", "六"];
+    // weekday of that UTC+8 calendar day
+    var ms = Date.UTC(parts[0], parts[1] - 1, parts[2], 12, 0, 0) - 8 * 60 * 60 * 1000;
+    var wd = new Date(ms + 8 * 60 * 60 * 1000).getUTCDay();
+    if (state.lang === "en") {
+      var en = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      return en[wd] + " " + pad2(parts[1]) + "/" + pad2(parts[2]);
+    }
+    return "周" + weekdaysZh[wd] + " " + parts[1] + "/" + parts[2];
   }
 
   function renderEventCard(ev, opts) {
@@ -1290,7 +1379,7 @@
     var byLine = by
       ? '<p class="event-card__by">' + escapeHtml(t("主办 · ", "By ") + by) + "</p>"
       : "";
-    var klass = "event-card" + (opts.grid ? " event-card--grid" : "");
+    var klass = "event-card" + (opts.grid ? " event-card--grid" : " event-card--featured");
     return (
       '<a class="' + klass + '" href="' + href + '" target="_blank" rel="noopener noreferrer">' +
         '<div class="event-card__media">' + media +
@@ -1306,23 +1395,6 @@
     );
   }
 
-  function pickFeatured(events) {
-    var sorted = sortForFeatured(events || []);
-    return sorted.slice(0, 2);
-  }
-
-  function gridSource(events, featured) {
-    whatsOnFeaturedIds = {};
-    (featured || []).forEach(function (ev) {
-      var id = eventId(ev);
-      if (id) whatsOnFeaturedIds[id] = true;
-    });
-    return officialOrdered(events).filter(function (ev) {
-      var id = eventId(ev);
-      return !(id && whatsOnFeaturedIds[id]);
-    });
-  }
-
   function updateMoreControls(total, shown) {
     var wrap = document.getElementById("whats-on-more-wrap");
     var count = document.getElementById("whats-on-count");
@@ -1334,11 +1406,62 @@
     }
     wrap.hidden = false;
     count.textContent = t(
-      "已显示 " + shown + " / " + total,
-      "Showing " + shown + " / " + total
+      "当日已显示 " + shown + " / " + total,
+      "Showing " + shown + " / " + total + " this day"
     );
     var btn = document.getElementById("whats-on-more");
     if (btn) btn.hidden = shown >= total;
+  }
+
+  function renderDateBar(dayKeys, counts) {
+    var track = document.getElementById("whats-on-dates-track");
+    var prev = document.getElementById("whats-on-dates-prev");
+    var next = document.getElementById("whats-on-dates-next");
+    if (!track) return;
+
+    var maxOffset = Math.max(0, dayKeys.length - WHATS_ON_WINDOW);
+    if (whatsOnDateOffset < 0) whatsOnDateOffset = 0;
+    if (whatsOnDateOffset > maxOffset) whatsOnDateOffset = maxOffset;
+
+    var end = Math.min(dayKeys.length, whatsOnDateOffset + WHATS_ON_WINDOW);
+    var html = "";
+    for (var i = whatsOnDateOffset; i < end; i++) {
+      var key = dayKeys[i];
+      var active = key === whatsOnSelectedDay ? " is-active" : "";
+      var has = (counts[key] || 0) > 0 ? " has-events" : "";
+      var label = escapeHtml(formatDateTabLabel(key, i));
+      var count = counts[key] || 0;
+      var countHtml = count
+        ? '<span class="whats-on__date-count">·' + count + "</span>"
+        : "";
+      html +=
+        '<button type="button" class="whats-on__date-tab' + active + has + '" role="tab" aria-selected="' +
+        (key === whatsOnSelectedDay ? "true" : "false") +
+        '" data-day="' + escapeHtml(key) + '">' + label + countHtml + "</button>";
+    }
+    track.innerHTML = html;
+    track.querySelectorAll(".whats-on__date-tab").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        whatsOnSelectedDay = btn.getAttribute("data-day") || whatsOnSelectedDay;
+        whatsOnVisible = WHATS_ON_PAGE_SIZE;
+        renderWhatsOn(whatsOnCache);
+      });
+    });
+
+    if (prev) {
+      prev.disabled = whatsOnDateOffset <= 0;
+      prev.onclick = function () {
+        whatsOnDateOffset = Math.max(0, whatsOnDateOffset - WHATS_ON_WINDOW);
+        renderWhatsOn(whatsOnCache);
+      };
+    }
+    if (next) {
+      next.disabled = whatsOnDateOffset >= maxOffset;
+      next.onclick = function () {
+        whatsOnDateOffset = Math.min(maxOffset, whatsOnDateOffset + WHATS_ON_WINDOW);
+        renderWhatsOn(whatsOnCache);
+      };
+    }
   }
 
   function renderWhatsOn(events) {
@@ -1347,7 +1470,10 @@
     var gridEl = document.getElementById("whats-on-grid");
     if (!featuredEl || !gridWrap || !gridEl) return;
 
-    var all = officialOrdered(events || []);
+    var all = (events || []).slice();
+    var dayKeys = dayKeysFromToday(WHATS_ON_DAY_COUNT);
+    var counts = countsByDay(all, dayKeys);
+
     if (!all.length) {
       featuredEl.hidden = true;
       featuredEl.innerHTML = "";
@@ -1364,27 +1490,51 @@
       return;
     }
 
+    if (!whatsOnSelectedDay || dayKeys.indexOf(whatsOnSelectedDay) === -1) {
+      whatsOnSelectedDay = pickDefaultDay(all, dayKeys);
+    }
+    // Keep selected day visible in the window
+    var selIdx = dayKeys.indexOf(whatsOnSelectedDay);
+    if (selIdx >= 0) {
+      if (selIdx < whatsOnDateOffset || selIdx >= whatsOnDateOffset + WHATS_ON_WINDOW) {
+        whatsOnDateOffset = Math.floor(selIdx / WHATS_ON_WINDOW) * WHATS_ON_WINDOW;
+      }
+    }
+
     setWhatsOnStatus("", false);
-    var featured = pickFeatured(all);
-    featuredEl.hidden = false;
-    featuredEl.innerHTML = featured.map(function (ev) { return renderEventCard(ev, { grid: false }); }).join("");
+    gridWrap.hidden = false;
+    renderDateBar(dayKeys, counts);
 
-    var gridAll = gridSource(all, featured);
+    var featured = pickFeatured(all, whatsOnSelectedDay);
+    if (featured) {
+      featuredEl.hidden = false;
+      featuredEl.innerHTML = renderEventCard(featured, { grid: false });
+    } else {
+      featuredEl.hidden = true;
+      featuredEl.innerHTML = "";
+    }
+
+    var dayList = eventsForDay(all, whatsOnSelectedDay);
+    if (featured) {
+      var fid = eventId(featured);
+      dayList = dayList.filter(function (ev) { return eventId(ev) !== fid; });
+    }
+
     if (whatsOnVisible < WHATS_ON_PAGE_SIZE) whatsOnVisible = WHATS_ON_PAGE_SIZE;
-    if (whatsOnVisible > gridAll.length) whatsOnVisible = gridAll.length || WHATS_ON_PAGE_SIZE;
-    var slice = gridAll.slice(0, whatsOnVisible);
+    if (whatsOnVisible > dayList.length) whatsOnVisible = Math.max(dayList.length, 0);
+    var slice = dayList.slice(0, whatsOnVisible || WHATS_ON_PAGE_SIZE);
 
-    if (!gridAll.length) {
-      // Everything is in featured only
-      gridWrap.hidden = true;
-      gridEl.innerHTML = "";
+    if (!dayList.length) {
+      gridEl.innerHTML =
+        '<p class="whats-on__day-empty">' +
+        escapeHtml(t("这一天暂无活动，可切换其他日期。", "No events this day — try another date.")) +
+        "</p>";
       updateMoreControls(0, 0);
       return;
     }
 
-    gridWrap.hidden = false;
     gridEl.innerHTML = slice.map(function (ev) { return renderEventCard(ev, { grid: true }); }).join("");
-    updateMoreControls(gridAll.length, slice.length);
+    updateMoreControls(dayList.length, slice.length);
   }
 
   function loadWhatsOn(force) {
@@ -1404,6 +1554,8 @@
         var data = json && Array.isArray(json.data) ? json.data : [];
         whatsOnCache = data;
         whatsOnVisible = WHATS_ON_PAGE_SIZE;
+        whatsOnSelectedDay = ""; // re-pick default after refresh
+        whatsOnDateOffset = 0;
         renderWhatsOn(whatsOnCache);
       })
       .catch(function (err) {

@@ -13,7 +13,7 @@
   <meta property="og:url" content="https://wh9007.github.io/oao-platform/">
   <meta name="twitter:card" content="summary_large_image">
   <title data-i18n data-zh="OAO · oao.eth" data-en="OAO · oao.eth">OAO · oao.eth</title>
-  <link rel="stylesheet" href="./css/styles.css?v=20261207g">
+  <link rel="stylesheet" href="./css/styles.css?v=20261207i">
   <meta name="theme-color" id="theme-color-dynamic" content="#f5f5f7">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000000'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' font-family='system-ui,sans-serif' font-size='26' font-weight='700' fill='%23f5f5f7'%3EO%3C/text%3E%3C/svg%3E">
   <script>
@@ -227,9 +227,9 @@
               data-zh="正在发生"
               data-en="What's on">正在发生</h2>
             <p class="whats-on__desc" data-i18n
-              data-zh="展示与官方 All Events 同步的活动目录。时间按 UTC+8 显示。浏览活动无需登录。"
-              data-en="Shows the same catalog as official All Events. Times in UTC+8. Browsing events does not require sign-in.">
-              展示与官方 All Events 同步的活动目录。时间按 UTC+8 显示。浏览活动无需登录。
+              data-zh="与官方 All Events 同步。用日期条按天浏览，避免一次铺开全部活动。时间按 UTC+8 显示。浏览无需登录。"
+              data-en="Synced with official All Events. Browse by day so the section stays short. Times in UTC+8. No sign-in required to browse.">
+              与官方 All Events 同步。用日期条按天浏览，避免一次铺开全部活动。时间按 UTC+8 显示。浏览无需登录。
             </p>
           </div>
           <div class="whats-on__actions">
@@ -249,11 +249,18 @@
           <div class="whats-on__grid-head">
             <h3 class="whats-on__grid-title" data-i18n data-zh="所有活动" data-en="All Events">所有活动</h3>
             <p class="whats-on__grid-note" data-i18n
-              data-zh="与 decentraland.org/events 的 All Events 使用同一官方目录（list=active）。时间按 UTC+8 显示。"
-              data-en="Same official catalog as All Events on decentraland.org/events (list=active). Times shown in UTC+8.">
-              与 decentraland.org/events 的 All Events 使用同一官方目录（list=active）。时间按 UTC+8 显示。
+              data-zh="按 UTC+8 日期筛选，与官网 All Events 同一目录。默认只显示当日一小屏卡片。"
+              data-en="Filtered by UTC+8 date from the same All Events catalog. Defaults to a short day of cards.">
+              按 UTC+8 日期筛选，与官网 All Events 同一目录。默认只显示当日一小屏卡片。
             </p>
           </div>
+
+          <nav class="whats-on__dates" id="whats-on-dates" aria-label="活动日期">
+            <button type="button" class="whats-on__dates-nav" id="whats-on-dates-prev" aria-label="较早日期">‹</button>
+            <div class="whats-on__dates-track" id="whats-on-dates-track" role="tablist"></div>
+            <button type="button" class="whats-on__dates-nav" id="whats-on-dates-next" aria-label="较晚日期">›</button>
+          </nav>
+
           <div class="whats-on__grid" id="whats-on-grid"></div>
           <div class="whats-on__more" id="whats-on-more-wrap" hidden>
             <button type="button" class="btn btn--soft" id="whats-on-more"
@@ -264,9 +271,9 @@
 
         <p class="whats-on__foot">
           <span data-i18n
-            data-zh="数据来源：events.decentraland.org（与官网 All Events 同步）。精选卡中出现的活动不会在下方网格重复。若活动发生在 oao.dcl.eth，会优先置顶精选并标注。"
-            data-en="Source: events.decentraland.org (synced with official All Events). Featured cards are omitted from the grid below. Events at oao.dcl.eth are prioritized in featured and labeled.">
-            数据来源：events.decentraland.org（与官网 All Events 同步）。精选卡中出现的活动不会在下方网格重复。若活动发生在 oao.dcl.eth，会优先置顶精选并标注。
+            data-zh="数据来源：events.decentraland.org（list=active，与官网同步）。按 UTC+8 自然日分组；精选若与当日网格重复会去重。"
+            data-en="Source: events.decentraland.org (list=active, synced with the official site). Grouped by UTC+8 calendar day; featured cards are de-duplicated from that day’s grid.">
+            数据来源：events.decentraland.org（list=active，与官网同步）。按 UTC+8 自然日分组；精选若与当日网格重复会去重。
           </span>
         </p>
       </div>
@@ -568,6 +575,6 @@
     </div>
   </dialog>
 
-  <script src="./js/main.js?v=20261207g" defer></script>
+  <script src="./js/main.js?v=20261207i" defer></script>
 </body>
 </html>
