@@ -101,6 +101,7 @@
 
     try { localStorage.setItem(LANG_KEY, next); } catch (e) {}
     refreshWalletLabels();
+    if (whatsOnCache && whatsOnCache.length) renderWhatsOn(whatsOnCache);
   }
 
   /* —— Theme —— */
@@ -1169,6 +1170,266 @@
     });
   }
 
+
+  /* —— Decentraland What's On (official events API) —— */
+  var DCL_EVENTS_API = "https://events.decentraland.org/api/events?list=active&limit=100&order=asc";
+  var DCL_EVENTS_HOME = "oao.dcl.eth";
+  var whatsOnCache = [];
+  var whatsOnLoading = false;
+
+  function isHomeEvent(ev) {
+    if (!ev) return false;
+    var server = String(ev.server || "").toLowerCase();
+    var url = String(ev.url || "").toLowerCase();
+    return server === DCL_EVENTS_HOME || url.indexOf("realm=" + DCL_EVENTS_HOME) !== -1;
+  }
+
+  function eventStartMs(ev) {
+    var iso = ev && (ev.next_start_at || ev.start_at);
+    var t = iso ? Date.parse(iso) : NaN;
+    return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY;
+  }
+
+  function utc8Parts(ms) {
+    // Fixed UTC+8 display (user zone), independent of browser local TZ.
+    var d = new Date(ms + 8 * 60 * 60 * 1000);
+    return {
+      y: d.getUTCFullYear(),
+      m: d.getUTCMonth() + 1,
+      day: d.getUTCDate(),
+      hh: d.getUTCHours(),
+      mm: d.getUTCMinutes()
+    };
+  }
+
+  function pad2(n) {
+    return n < 10 ? "0" + n : String(n);
+  }
+
+  function formatUtc8DateTime(iso) {
+    var ms = Date.parse(iso || "");
+    if (!Number.isFinite(ms)) return "";
+    var p = utc8Parts(ms);
+    return p.y + "-" + pad2(p.m) + "-" + pad2(p.day) + " " + pad2(p.hh) + ":" + pad2(p.mm) + " UTC+8";
+  }
+
+  function formatUtc8Time(iso) {
+    var ms = Date.parse(iso || "");
+    if (!Number.isFinite(ms)) return "";
+    var p = utc8Parts(ms);
+    return pad2(p.hh) + ":" + pad2(p.mm);
+  }
+
+  function formatUtc8DayLabel(iso) {
+    var ms = Date.parse(iso || "");
+    if (!Number.isFinite(ms)) return "";
+    var p = utc8Parts(ms);
+    var now = utc8Parts(Date.now());
+    if (p.y === now.y && p.m === now.m && p.day === now.day) {
+      return t("今日", "Today");
+    }
+    var tomorrow = utc8Parts(Date.now() + 24 * 60 * 60 * 1000);
+    if (p.y === tomorrow.y && p.m === tomorrow.m && p.day === tomorrow.day) {
+      return t("明日", "Tomorrow");
+    }
+    return pad2(p.m) + "-" + pad2(p.day);
+  }
+
+  function eventPlaceLabel(ev) {
+    if (isHomeEvent(ev)) return "oao.dcl.eth";
+    if (ev.world && ev.server) return String(ev.server);
+    if (ev.scene_name) return String(ev.scene_name);
+    if (Array.isArray(ev.coordinates) && ev.coordinates.length >= 2) {
+      return ev.coordinates[0] + ", " + ev.coordinates[1];
+    }
+    if (ev.x != null && ev.y != null) return ev.x + ", " + ev.y;
+    return "Decentraland";
+  }
+
+  function eventHref(ev) {
+    return (ev && ev.url) || "https://events.decentraland.org/";
+  }
+
+  function sortEvents(list) {
+    return list.slice().sort(function (a, b) {
+      var ha = isHomeEvent(a) ? 1 : 0;
+      var hb = isHomeEvent(b) ? 1 : 0;
+      if (hb !== ha) return hb - ha;
+      var la = a && a.live ? 1 : 0;
+      var lb = b && b.live ? 1 : 0;
+      if (lb !== la) return lb - la;
+      return eventStartMs(a) - eventStartMs(b);
+    });
+  }
+
+  function filterDisplayEvents(all) {
+    // Live + today's (UTC+8) + next ~36h upcoming so the section stays useful.
+    var now = Date.now();
+    var horizon = now + 36 * 60 * 60 * 1000;
+    var today = utc8Parts(now);
+    return all.filter(function (ev) {
+      if (ev && ev.live) return true;
+      var start = eventStartMs(ev);
+      if (!Number.isFinite(start) || start === Number.POSITIVE_INFINITY) return false;
+      if (start <= horizon) return true;
+      var p = utc8Parts(start);
+      return p.y === today.y && p.m === today.m && p.day === today.day;
+    });
+  }
+
+  function setWhatsOnStatus(text, isError) {
+    var el = document.getElementById("whats-on-status");
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text || "";
+    el.classList.toggle("is-error", !!isError);
+    if (text) {
+      el.removeAttribute("data-i18n");
+      el.removeAttribute("data-zh");
+      el.removeAttribute("data-en");
+    }
+  }
+
+  function renderFeaturedCard(ev) {
+    var href = escapeHtml(eventHref(ev));
+    var name = escapeHtml(ev.name || t("活动", "Event"));
+    var whenIso = ev.next_start_at || ev.start_at;
+    var when = escapeHtml(formatUtc8DateTime(whenIso));
+    var place = escapeHtml(eventPlaceLabel(ev));
+    var img = ev.image ? escapeHtml(ev.image) : "";
+    var badges = "";
+    if (ev.live) {
+      badges += '<span class="event-badge event-badge--live">' + escapeHtml(t("进行中", "LIVE")) + "</span>";
+    }
+    if (isHomeEvent(ev)) {
+      badges += '<span class="event-badge event-badge--home">oao.dcl.eth</span>';
+    }
+    var media = img
+      ? '<img src="' + img + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+      : '<div class="event-card__media-fallback" aria-hidden="true"></div>';
+    return (
+      '<a class="event-card" href="' + href + '" target="_blank" rel="noopener noreferrer">' +
+        '<div class="event-card__media">' + media +
+          (badges ? '<div class="event-card__badges">' + badges + "</div>" : "") +
+        "</div>" +
+        '<div class="event-card__body">' +
+          '<h3 class="event-card__name">' + name + "</h3>" +
+          '<p class="event-card__meta">' + when + (when && place ? " · " : "") + place + "</p>" +
+          '<span class="event-card__cta">' + escapeHtml(t("进入活动", "Enter event")) + " ↗</span>" +
+        "</div>" +
+      "</a>"
+    );
+  }
+
+  function renderListRow(ev) {
+    var href = escapeHtml(eventHref(ev));
+    var name = escapeHtml(ev.name || t("活动", "Event"));
+    var whenIso = ev.next_start_at || ev.start_at;
+    var day = escapeHtml(ev.live ? t("进行中", "LIVE") : formatUtc8DayLabel(whenIso));
+    var time = escapeHtml(formatUtc8Time(whenIso));
+    var place = escapeHtml(eventPlaceLabel(ev));
+    return (
+      "<li>" +
+        '<a class="event-row" href="' + href + '" target="_blank" rel="noopener noreferrer">' +
+          '<div class="event-row__when"><strong>' + day + "</strong>" + time + " UTC+8</div>" +
+          "<div>" +
+            '<p class="event-row__title">' + name + "</p>" +
+            '<p class="event-row__place">' + place + "</p>" +
+          "</div>" +
+          '<span class="event-row__go" aria-hidden="true">↗</span>' +
+        "</a>" +
+      "</li>"
+    );
+  }
+
+  function renderWhatsOn(events) {
+    var featuredEl = document.getElementById("whats-on-featured");
+    var listWrap = document.getElementById("whats-on-list-wrap");
+    var listEl = document.getElementById("whats-on-list");
+    if (!featuredEl || !listWrap || !listEl) return;
+
+    var sorted = sortEvents(filterDisplayEvents(events || []));
+    if (!sorted.length) {
+      featuredEl.hidden = true;
+      featuredEl.innerHTML = "";
+      listWrap.hidden = true;
+      listEl.innerHTML = "";
+      setWhatsOnStatus(
+        t(
+          "此刻暂无进行中或即将开始的活动。可稍后再试，或打开官方活动页查看完整日程。",
+          "No live or upcoming events right now. Try again later, or open the official events page for the full schedule."
+        ),
+        false
+      );
+      return;
+    }
+
+    setWhatsOnStatus("", false);
+    var featured = sorted.slice(0, 2);
+    var rest = sorted.slice(2, 12);
+    featuredEl.hidden = false;
+    featuredEl.innerHTML = featured.map(renderFeaturedCard).join("");
+    if (rest.length) {
+      listWrap.hidden = false;
+      listEl.innerHTML = rest.map(renderListRow).join("");
+    } else {
+      listWrap.hidden = true;
+      listEl.innerHTML = "";
+    }
+  }
+
+  function loadWhatsOn(force) {
+    var featuredEl = document.getElementById("whats-on-featured");
+    if (!featuredEl) return Promise.resolve();
+    if (whatsOnLoading && !force) return Promise.resolve();
+    whatsOnLoading = true;
+    if (!whatsOnCache.length) {
+      setWhatsOnStatus(t("正在加载活动…", "Loading events…"), false);
+    }
+    return fetch(DCL_EVENTS_API, { cache: "no-store", credentials: "omit" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function (json) {
+        var data = json && Array.isArray(json.data) ? json.data : [];
+        whatsOnCache = data;
+        renderWhatsOn(whatsOnCache);
+      })
+      .catch(function (err) {
+        console.warn("[OAO] DCL events load failed", err);
+        if (whatsOnCache.length) {
+          renderWhatsOn(whatsOnCache);
+          setWhatsOnStatus(
+            t("刷新失败，仍显示上次成功加载的活动。", "Refresh failed; showing the last successful load."),
+            true
+          );
+        } else {
+          var featured = document.getElementById("whats-on-featured");
+          var listWrap = document.getElementById("whats-on-list-wrap");
+          if (featured) { featured.hidden = true; featured.innerHTML = ""; }
+          if (listWrap) { listWrap.hidden = true; }
+          setWhatsOnStatus(
+            t(
+              "活动加载失败。请检查网络后重试，或打开官方活动页。",
+              "Could not load events. Check your network and retry, or open the official events page."
+            ),
+            true
+          );
+        }
+      })
+      .finally(function () {
+        whatsOnLoading = false;
+      });
+  }
+
+  var whatsOnRefresh = document.getElementById("whats-on-refresh");
+  if (whatsOnRefresh) {
+    whatsOnRefresh.addEventListener("click", function () {
+      loadWhatsOn(true);
+    });
+  }
+
   var form = document.getElementById("scanner-form");
   if (form) {
     form.addEventListener("submit", function (e) {
@@ -1189,6 +1450,8 @@
     fetchLoginStats();
     refreshWalletLabels();
   });
+
+  loadWhatsOn(false);
 
   try { discoverEip6963Providers(); } catch (e) {}
 
