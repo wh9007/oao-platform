@@ -1581,7 +1581,8 @@ body.modal-open .wallet-modal:not([hidden]) {
 .whats-on__status.is-error { color: var(--danger); }
 .whats-on__status[hidden],
 .whats-on__featured[hidden],
-.whats-on__list-wrap[hidden] { display: none !important; }
+.whats-on__grid-wrap[hidden],
+.whats-on__more[hidden] { display: none !important; }
 
 .whats-on__featured {
   display: grid;
@@ -1674,68 +1675,59 @@ body.modal-open .wallet-modal:not([hidden]) {
   font-weight: 600;
 }
 
-.whats-on__list-title {
-  margin: 0 0 0.75rem;
+.whats-on__grid-head {
+  margin: 0 0 1rem;
+}
+.whats-on__grid-title {
+  margin: 0 0 0.4rem;
   font-size: var(--fs-18);
   font-weight: 650;
   letter-spacing: -0.02em;
 }
-.whats-on__list {
-  list-style: none;
+.whats-on__grid-note {
   margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.55rem;
-}
-.event-row {
-  display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr) auto;
-  gap: 0.75rem 1rem;
-  align-items: center;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-  text-decoration: none;
-  color: inherit;
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
-}
-.event-row:hover {
-  background: var(--panel-hover);
-  border-color: var(--line-strong);
-}
-.event-row__when {
-  font-family: var(--font-mono);
-  font-size: var(--fs-12);
-  color: var(--ink-muted);
-  line-height: 1.35;
-}
-.event-row__when strong {
-  display: block;
-  color: var(--ink);
-  font-weight: 650;
   font-size: var(--fs-13);
+  color: var(--ink-muted);
+  line-height: 1.45;
+  max-width: 42rem;
 }
-.event-row__title {
+.whats-on__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .whats-on__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .whats-on__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.event-card--grid .event-card__name {
+  font-size: var(--fs-16);
+}
+.event-card--grid .event-card__body {
+  padding: 0.9rem 0.95rem 1rem;
+}
+.event-card__by {
   margin: 0;
-  font-size: var(--fs-14);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.event-row__place {
-  margin: 0.2rem 0 0;
   font-size: var(--fs-12);
   color: var(--ink-muted);
 }
-.event-row__go {
-  color: var(--ink-muted);
-  font-size: 1rem;
+.whats-on__more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 1.25rem;
 }
-@media (max-width: 640px) {
-  .event-row {
-    grid-template-columns: 1fr auto;
-  }
-  .event-row__when { grid-column: 1 / -1; }
+.whats-on__count {
+  margin: 0;
+  font-size: var(--fs-13);
+  color: var(--ink-muted);
 }
 
 .whats-on__foot {
