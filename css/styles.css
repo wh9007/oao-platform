@@ -3253,11 +3253,16 @@ html[data-season="christmas"] .hero__shot {
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 2;
+  /* above main photo; pointer-events none so gates stay clickable */
+  z-index: 4;
   pointer-events: none;
 }
 html[data-season="christmas"] .season-snow-canvas {
   display: block;
+}
+html[data-season="christmas"] .hero__intro,
+html[data-season="christmas"] .shell.hero__intro {
+  z-index: 5;
 }
 html[data-season="christmas"] .season-flakes,
 html[data-season="christmas"] .season-flake {
