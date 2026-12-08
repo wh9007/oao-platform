@@ -592,24 +592,6 @@ html[data-lang="zh"] .gate__title--latin {
   line-height: 1.4;
   color: var(--ink-muted);
 }
-.gate__play {
-  margin-top: 0.12rem;
-  padding: 0.05rem 0.15rem;
-  font-size: 0.7rem;
-  font-weight: 400;
-  line-height: 1.4;
-  letter-spacing: 0.12em;
-  color: var(--ink-muted);
-  text-align: center;
-  text-decoration: none;
-  transition: color 0.2s var(--ease), opacity 0.2s var(--ease);
-}
-.gate__play:hover,
-.gate__play:focus-visible {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
 .gate:hover,
 .gate:focus-within,
 .gate:active,
@@ -631,19 +613,6 @@ html[data-lang="zh"] .gate__title--latin {
 .gate:focus-within .gate__meta,
 .gate:active .gate__meta,
 .gate.is-hover .gate__meta,
-.gate:hover .gate__play,
-.gate:focus-within .gate__play,
-.gate:active .gate__play,
-.gate.is-hover .gate__play {
-  color: inherit;
-  opacity: 0.72;
-}
-.gate.is-hover .gate__play:hover,
-.gate:hover .gate__play:hover,
-.gate .gate__play:focus-visible {
-  opacity: 1;
-  color: inherit;
-}
 @media (prefers-reduced-motion: reduce) {
   .hero__gates.is-in .gate { animation: none; }
   .gate,
