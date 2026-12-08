@@ -1597,3 +1597,100 @@
     WALLET_CATALOG: WALLET_CATALOG,
   };
 })();
+
+/* hero gate press feedback */
+document.querySelectorAll(".gate").forEach((el) => {
+  el.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch" || e.pointerType === "pen") el.classList.add("is-hover");
+  });
+  const off = (e) => {
+    if (!e || e.pointerType === "touch" || e.pointerType === "pen") {
+      window.setTimeout(() => el.classList.remove("is-hover"), 280);
+    }
+  };
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointercancel", off);
+  el.addEventListener("pointerleave", off);
+});
+
+/* seasonal accent windows (UTC+8 wall clock) — labels include year */
+(function () {
+  var mark = document.getElementById("season-mark");
+  function pad(n) { return n < 10 ? "0" + n : String(n); }
+  function ymd(d) {
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+  function inRange(day, start, end) {
+    return day >= start && day <= end;
+  }
+  function seasonYear(now, season) {
+    var y = now.getFullYear();
+    var m = now.getMonth() + 1;
+    if (season === "christmas") {
+      // Jan 1-6 belongs to the New Year side of the same Christmas season starting previous Dec
+      return m === 1 ? y - 1 : y;
+    }
+    if (season === "spring") {
+      return y;
+    }
+    return y;
+  }
+  function resolveSeason(now) {
+    var forced = document.documentElement.getAttribute("data-force-season");
+    if (forced === "none" || forced === "") return "";
+    if (forced === "christmas" || forced === "spring") return forced;
+    try {
+      var q = new URLSearchParams(location.search).get("season");
+      if (q === "none") return "";
+      if (q === "christmas" || q === "spring") return q;
+    } catch (e) {}
+    var day = ymd(now);
+    var y = now.getFullYear();
+    if (inRange(day, y + "-12-01", y + "-12-31") || inRange(day, y + "-01-01", y + "-01-06")) {
+      return "christmas";
+    }
+    var springWindows = [
+      ["2026-02-10", "2026-02-24"],
+      ["2027-01-28", "2027-02-12"],
+      ["2028-01-18", "2028-02-02"]
+    ];
+    for (var i = 0; i < springWindows.length; i++) {
+      if (inRange(day, springWindows[i][0], springWindows[i][1])) return "spring";
+    }
+    return "";
+  }
+  function applySeason(now) {
+    now = now || new Date();
+    var season = resolveSeason(now);
+    var html = document.documentElement;
+    if (season) html.setAttribute("data-season", season);
+    else html.removeAttribute("data-season");
+    if (!mark) return;
+    var year = seasonYear(now, season);
+    // forced preview years: christmas 2026, spring 2027 when forced out of window
+    var forced = html.getAttribute("data-force-season");
+    if (forced === "christmas") year = 2026;
+    if (forced === "spring") year = 2027;
+    var zh = "";
+    var en = "";
+    if (season === "christmas") {
+      zh = "Christmas 2026–2027";
+      en = "Christmas 2026–2027";
+    } else if (season === "spring") {
+      zh = "2027 新春佳节";
+      en = "2027 新春佳节";
+    }
+    if (season) {
+      mark.hidden = false;
+      mark.setAttribute("data-i18n", "");
+      mark.setAttribute("data-zh", zh);
+      mark.setAttribute("data-en", en);
+      mark.textContent = html.getAttribute("data-lang") === "en" ? en : zh;
+    } else {
+      mark.hidden = true;
+      mark.textContent = "";
+    }
+  }
+  applySeason();
+  window.OAOApplySeason = applySeason;
+})();
