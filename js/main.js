@@ -1694,3 +1694,147 @@ document.querySelectorAll(".gate").forEach((el) => {
   applySeason();
   window.OAOApplySeason = applySeason;
 })();
+
+/* real christmas snow particles */
+(function () {
+  var canvas = document.querySelector(".season-snow-canvas");
+  if (!canvas || !canvas.getContext) return;
+  var ctx = canvas.getContext("2d");
+  var flakes = [];
+  var wind = 0;
+  var windTarget = 0;
+  var raf = 0;
+  var running = false;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function reduced() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  function isChristmas() {
+    return document.documentElement.getAttribute("data-season") === "christmas";
+  }
+  function resize() {
+    var parent = canvas.parentElement;
+    if (!parent) return;
+    var w = parent.clientWidth;
+    var h = parent.clientHeight;
+    canvas.width = Math.max(1, Math.floor(w * dpr));
+    canvas.height = Math.max(1, Math.floor(h * dpr));
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function makeFlake(spawnTop) {
+    var w = canvas.width / dpr;
+    var h = canvas.height / dpr;
+    var size = 1.2 + Math.random() * 3.8;
+    return {
+      x: Math.random() * w,
+      y: spawnTop ? -10 - Math.random() * h * 0.3 : Math.random() * h,
+      r: size,
+      vy: 0.45 + Math.random() * 1.35 + size * 0.12,
+      vx: (Math.random() - 0.5) * 0.6,
+      amp: 0.6 + Math.random() * 2.2,
+      freq: 0.004 + Math.random() * 0.012,
+      phase: Math.random() * Math.PI * 2,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 0.04,
+      alpha: 0.45 + Math.random() * 0.5,
+      spikes: Math.random() > 0.45
+    };
+  }
+  function seed() {
+    var w = canvas.width / dpr;
+    var count = Math.round(Math.min(140, Math.max(55, w / 9)));
+    flakes = [];
+    for (var i = 0; i < count; i++) flakes.push(makeFlake(false));
+  }
+  function drawFlake(f) {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.rot);
+    ctx.globalAlpha = f.alpha;
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    if (f.spikes && f.r > 2.2) {
+      ctx.beginPath();
+      var arms = 6;
+      for (var a = 0; a < arms; a++) {
+        var ang = (a * Math.PI) / 3;
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(ang) * f.r * 1.6, Math.sin(ang) * f.r * 1.6);
+      }
+      ctx.lineWidth = Math.max(0.7, f.r * 0.28);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, f.r * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  function tick() {
+    if (!running) return;
+    var w = canvas.width / dpr;
+    var h = canvas.height / dpr;
+    if (Math.random() < 0.01) windTarget = (Math.random() - 0.5) * 1.8;
+    wind += (windTarget - wind) * 0.01;
+    ctx.clearRect(0, 0, w, h);
+    for (var i = 0; i < flakes.length; i++) {
+      var f = flakes[i];
+      f.phase += f.freq;
+      f.x += f.vx + Math.sin(f.phase) * f.amp * 0.35 + wind * (0.35 + f.r * 0.08);
+      f.y += f.vy * (0.85 + Math.abs(Math.sin(f.phase * 0.7)) * 0.35);
+      f.rot += f.vr;
+      if (f.y > h + 12) {
+        flakes[i] = makeFlake(true);
+        flakes[i].y = -12 - Math.random() * 40;
+      } else if (f.x < -20) {
+        f.x = w + 10;
+      } else if (f.x > w + 20) {
+        f.x = -10;
+      }
+      drawFlake(flakes[i]);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function start() {
+    if (running || reduced() || !isChristmas()) return;
+    resize();
+    seed();
+    running = true;
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(tick);
+  }
+  function stop() {
+    running = false;
+    cancelAnimationFrame(raf);
+    if (ctx) {
+      var w = canvas.width / dpr;
+      var h = canvas.height / dpr;
+      ctx.clearRect(0, 0, w, h);
+    }
+  }
+  function sync() {
+    if (isChristmas() && !reduced()) start();
+    else stop();
+  }
+  window.addEventListener("resize", function () {
+    if (!running) return;
+    resize();
+    seed();
+  });
+  var obs = new MutationObserver(sync);
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-season"] });
+  sync();
+  var prev = window.OAOApplySeason;
+  if (typeof prev === "function") {
+    window.OAOApplySeason = function (now) {
+      prev(now);
+      sync();
+    };
+  }
+})();

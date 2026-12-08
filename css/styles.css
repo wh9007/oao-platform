@@ -3196,3 +3196,91 @@ html[data-season="spring"] .shell.hero__intro {
   from { background-position: 10px 0, 40px 20px, 70px -10px; }
   to { background-position: 10px 110px, 40px 180px, 70px 85px; }
 }
+
+
+/* === real snow + large tree as page background (v33) === */
+.hero__xmas-bg {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  /* fade out before the main photo so trees stay page background only */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 46%, transparent 62%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 46%, transparent 62%);
+}
+html[data-season="christmas"] .hero__xmas-bg {
+  display: block;
+}
+.season-tree {
+  position: absolute;
+  bottom: 38%;
+  pointer-events: none;
+  filter: drop-shadow(0 18px 36px rgba(0,0,0,0.12));
+}
+.season-tree--left {
+  left: max(-5rem, -4vw);
+  width: min(40vw, 24rem);
+  transform: scaleX(-1);
+  opacity: 0.32;
+}
+.season-tree--right {
+  /* primary large background tree */
+  right: max(-6rem, -4vw);
+  width: min(52vw, 34rem);
+  opacity: 0.62;
+  bottom: 34%;
+}
+.season-tree__svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+html[data-season="christmas"] .hero__intro,
+html[data-season="christmas"] .shell.hero__intro {
+  position: relative;
+  z-index: 2;
+}
+html[data-season="christmas"] .hero__shot {
+  position: relative;
+  z-index: 3;
+  isolation: isolate;
+}
+.season-snow-canvas {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+html[data-season="christmas"] .season-snow-canvas {
+  display: block;
+}
+html[data-season="christmas"] .season-flakes,
+html[data-season="christmas"] .season-flake {
+  display: none !important;
+  animation: none !important;
+}
+@media (max-width: 899px) {
+  .hero__xmas-bg {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 58%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 58%);
+  }
+  .season-tree--left { width: min(32vw, 12rem); opacity: 0.3; bottom: 42%; }
+  .season-tree--right { width: min(40vw, 15rem); opacity: 0.42; bottom: 40%; }
+}
+@media (max-width: 560px) {
+  .season-tree--left { display: none; }
+  .season-tree--right {
+    right: -1.5rem;
+    width: 11rem;
+    opacity: 0.36;
+    bottom: 48%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-season="christmas"] .season-snow-canvas { display: none !important; }
+}

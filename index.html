@@ -13,7 +13,7 @@
   <meta property="og:url" content="https://wh9007.github.io/oao-platform/">
   <meta name="twitter:card" content="summary_large_image">
   <title data-i18n data-zh="OAO · oao.eth" data-en="OAO · oao.eth">OAO · oao.eth</title>
-  <link rel="stylesheet" href="./css/styles.css?v=20261208n">
+  <link rel="stylesheet" href="./css/styles.css?v=20261208q">
   <meta name="theme-color" id="theme-color-dynamic" content="#f5f5f7">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000000'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' font-family='system-ui,sans-serif' font-size='26' font-weight='700' fill='%23f5f5f7'%3EO%3C/text%3E%3C/svg%3E">
   <script>
@@ -154,6 +154,71 @@
 
   <main id="main">
     <section class="hero" id="enter" aria-labelledby="hero-title">
+      <div class="hero__xmas-bg" aria-hidden="true">
+        <div class="season-tree season-tree--left">
+          <svg class="season-tree__svg" viewBox="0 0 200 320" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <defs>
+              <linearGradient id="treeGreenL" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2e7d4f"/>
+                <stop offset="55%" stop-color="#1b5e40"/>
+                <stop offset="100%" stop-color="#0f3d28"/>
+              </linearGradient>
+              <linearGradient id="treeGoldL" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f5e6c8"/>
+                <stop offset="100%" stop-color="#d4a017"/>
+              </linearGradient>
+            </defs>
+            <polygon points="100,18 128,78 72,78" fill="url(#treeGreenL)"/>
+            <polygon points="100,58 148,128 52,128" fill="url(#treeGreenL)"/>
+            <polygon points="100,108 168,198 32,198" fill="url(#treeGreenL)"/>
+            <polygon points="100,168 182,268 18,268" fill="url(#treeGreenL)"/>
+            <rect x="88" y="268" width="24" height="36" rx="3" fill="#6b4423"/>
+            <polygon points="100,6 106,20 122,20 109,29 114,44 100,35 86,44 91,29 78,20 94,20" fill="url(#treeGoldL)"/>
+            <circle cx="78" cy="98" r="5" fill="#c62828"/>
+            <circle cx="122" cy="112" r="4.5" fill="#d4a017"/>
+            <circle cx="92" cy="148" r="5" fill="#f5e6c8"/>
+            <circle cx="130" cy="168" r="5.5" fill="#c62828"/>
+            <circle cx="70" cy="188" r="4.5" fill="#d4a017"/>
+            <circle cx="150" cy="210" r="5" fill="#c62828"/>
+            <circle cx="60" cy="230" r="5" fill="#f5e6c8"/>
+            <circle cx="110" cy="236" r="4.5" fill="#d4a017"/>
+            <circle cx="145" cy="248" r="5" fill="#c62828"/>
+            <circle cx="88" cy="252" r="4" fill="#d4a017"/>
+          </svg>
+        </div>
+        <div class="season-tree season-tree--right">
+          <svg class="season-tree__svg" viewBox="0 0 200 320" xmlns="http://www.w3.org/2000/svg" focusable="false">
+            <defs>
+              <linearGradient id="treeGreenR" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#2e7d4f"/>
+                <stop offset="55%" stop-color="#1b5e40"/>
+                <stop offset="100%" stop-color="#0f3d28"/>
+              </linearGradient>
+              <linearGradient id="treeGoldR" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#f5e6c8"/>
+                <stop offset="100%" stop-color="#d4a017"/>
+              </linearGradient>
+            </defs>
+            <polygon points="100,18 128,78 72,78" fill="url(#treeGreenR)"/>
+            <polygon points="100,58 148,128 52,128" fill="url(#treeGreenR)"/>
+            <polygon points="100,108 168,198 32,198" fill="url(#treeGreenR)"/>
+            <polygon points="100,168 182,268 18,268" fill="url(#treeGreenR)"/>
+            <rect x="88" y="268" width="24" height="36" rx="3" fill="#6b4423"/>
+            <polygon points="100,6 106,20 122,20 109,29 114,44 100,35 86,44 91,29 78,20 94,20" fill="url(#treeGoldR)"/>
+            <circle cx="78" cy="98" r="5" fill="#c62828"/>
+            <circle cx="122" cy="112" r="4.5" fill="#d4a017"/>
+            <circle cx="92" cy="148" r="5" fill="#f5e6c8"/>
+            <circle cx="130" cy="168" r="5.5" fill="#c62828"/>
+            <circle cx="70" cy="188" r="4.5" fill="#d4a017"/>
+            <circle cx="150" cy="210" r="5" fill="#c62828"/>
+            <circle cx="60" cy="230" r="5" fill="#f5e6c8"/>
+            <circle cx="110" cy="236" r="4.5" fill="#d4a017"/>
+            <circle cx="145" cy="248" r="5" fill="#c62828"/>
+            <circle cx="88" cy="252" r="4" fill="#d4a017"/>
+          </svg>
+        </div>
+      </div>
+
       <div class="hero__season-glow" aria-hidden="true"></div>
       <div class="hero__season-decor" aria-hidden="true">
         <span class="season-ornament season-ornament--tl"></span>
@@ -169,6 +234,7 @@
           <span class="season-flake season-flake--e"></span>
         </span>
         <span class="season-clouds"></span>
+        <canvas class="season-snow-canvas" aria-hidden="true"></canvas>
         <span class="season-garland"></span>
         <span class="season-banner season-banner--l"></span>
         <span class="season-banner season-banner--r"></span>
@@ -607,6 +673,6 @@
       } catch (e) {}
     })();
   </script>
-  <script src="./js/main.js?v=20261208n" defer></script>
+  <script src="./js/main.js?v=20261208q" defer></script>
 </body>
 </html>
