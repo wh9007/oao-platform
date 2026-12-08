@@ -790,7 +790,7 @@ html[data-lang="zh"] .hero__more-title {
 .hero__shot img {
   width: 100%;
   display: block;
-  border-radius: 28px;
+  border-radius: 32px;
   box-shadow: var(--shadow-photo);
   background: var(--bg-soft);
   aspect-ratio: 16 / 9;
@@ -2496,47 +2496,102 @@ html[data-season="christmas"] .season-lights {
   filter: drop-shadow(0 0 4px rgba(212,160,23,0.35));
 }
 html[data-season="christmas"] .season-flakes {
-  inset: -8% 0 0 0;
-  opacity: 0.78;
-  will-change: background-position, transform;
+  inset: -10% 0 -5% 0;
+  opacity: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+html[data-season="christmas"] .season-flake {
+  position: absolute;
+  inset: 0;
+  will-change: transform, background-position;
+  background-repeat: repeat;
+  pointer-events: none;
+}
+html[data-season="christmas"] .season-flake--a {
+  opacity: 0.88;
   background-image:
-    radial-gradient(circle, rgba(255,255,255,0.98) 0 1.15px, transparent 1.45px),
-    radial-gradient(circle, rgba(255,255,255,0.72) 0 1px, transparent 1.3px),
-    radial-gradient(circle, rgba(255,255,255,0.9) 0 1.4px, transparent 1.7px),
-    radial-gradient(circle, rgba(255,255,255,0.55) 0 0.85px, transparent 1.1px);
-  background-size: 78px 100px, 126px 150px, 58px 82px, 160px 190px;
-  background-position: 8% 12%, 42% 28%, 78% 8%, 18% 40%;
-  animation:
-    seasonSnow 11s ease-in-out infinite,
-    seasonSnowDrift 7s ease-in-out infinite;
+    radial-gradient(circle, #fff 0 1.7px, transparent 2.1px),
+    radial-gradient(circle, rgba(255,255,255,0.8) 0 1px, transparent 1.35px);
+  background-size: 88px 130px, 150px 190px;
+  animation: flakeFallA 8.2s cubic-bezier(0.37, 0.01, 0.42, 1) infinite;
+}
+html[data-season="christmas"] .season-flake--b {
+  opacity: 0.72;
+  background-image:
+    radial-gradient(circle, rgba(255,255,255,0.95) 0 2.4px, transparent 2.9px),
+    radial-gradient(circle, rgba(255,255,255,0.5) 0 0.85px, transparent 1.15px);
+  background-size: 170px 240px, 64px 100px;
+  animation: flakeFallB 13.4s cubic-bezier(0.22, 0.08, 0.55, 1) infinite;
+  animation-delay: -4.1s;
+}
+html[data-season="christmas"] .season-flake--c {
+  opacity: 0.58;
+  background-image:
+    radial-gradient(circle, rgba(255,255,255,0.9) 0 1.25px, transparent 1.65px),
+    radial-gradient(circle, rgba(212,160,23,0.4) 0 1.05px, transparent 1.4px),
+    radial-gradient(circle, rgba(255,255,255,0.35) 0 0.65px, transparent 0.95px);
+  background-size: 120px 165px, 200px 250px, 52px 78px;
+  animation: flakeFallC 10.6s cubic-bezier(0.45, 0.05, 0.3, 1) infinite;
+  animation-delay: -7.3s;
+}
+html[data-season="christmas"] .season-flake--d {
+  opacity: 0.65;
+  background-image:
+    radial-gradient(circle, #fff 0 1.9px, transparent 2.4px),
+    radial-gradient(circle, rgba(255,255,255,0.6) 0 1.15px, transparent 1.5px);
+  background-size: 105px 155px, 78px 120px;
+  animation: flakeFallD 7.1s cubic-bezier(0.28, 0.12, 0.48, 1) infinite;
+  animation-delay: -2.2s;
+}
+html[data-season="christmas"] .season-flake--e {
+  opacity: 0.48;
+  background-image:
+    radial-gradient(circle, rgba(255,255,255,0.85) 0 1.05px, transparent 1.4px),
+    radial-gradient(circle, rgba(255,255,255,0.45) 0 0.7px, transparent 1px),
+    radial-gradient(circle, rgba(212,160,23,0.35) 0 1.3px, transparent 1.7px);
+  background-size: 135px 200px, 48px 72px, 180px 220px;
+  animation: flakeFallE 16.2s cubic-bezier(0.18, 0.2, 0.6, 1) infinite;
+  animation-delay: -9.5s;
 }
 html[data-season="christmas"] .season-clouds { display: none; }
-@keyframes seasonSnow {
-  0% {
-    background-position: 8% -12%, 42% -18%, 78% -8%, 18% -22%;
-    transform: translate3d(0, 0, 0);
-  }
-  25% {
-    background-position: 14% 18%, 36% 12%, 84% 16%, 10% 14%;
-    transform: translate3d(1.2%, 0, 0);
-  }
-  50% {
-    background-position: 4% 48%, 48% 42%, 70% 46%, 24% 50%;
-    transform: translate3d(-1.4%, 0, 0);
-  }
-  75% {
-    background-position: 16% 74%, 30% 78%, 88% 70%, 6% 82%;
-    transform: translate3d(1%, 0, 0);
-  }
-  100% {
-    background-position: 8% 112%, 42% 118%, 78% 108%, 18% 122%;
-    transform: translate3d(0, 0, 0);
-  }
+@keyframes flakeFallA {
+  0%   { transform: translate3d(-2%, -10%, 0) rotate(0deg); background-position: 0 0, 30px 10px; }
+  18%  { transform: translate3d(5.5%, 12%, 0) rotate(8deg); background-position: 18px 28px, 10px 40px; }
+  36%  { transform: translate3d(-4%, 30%, 0) rotate(-6deg); background-position: -12px 70px, 48px 75px; }
+  55%  { transform: translate3d(6.5%, 52%, 0) rotate(10deg); background-position: 22px 110px, -5px 120px; }
+  74%  { transform: translate3d(-3.5%, 76%, 0) rotate(-4deg); background-position: 8px 155px, 35px 160px; }
+  100% { transform: translate3d(3%, 112%, 0) rotate(6deg); background-position: 0 210px, 30px 220px; }
 }
-@keyframes seasonSnowDrift {
-  0%, 100% { filter: blur(0px); opacity: 0.55; }
-  40% { filter: blur(0.2px); opacity: 0.85; }
-  70% { filter: blur(0px); opacity: 0.7; }
+@keyframes flakeFallB {
+  0%   { transform: translate3d(3%, -14%, 0) scale(1.08); background-position: 20px 0, 0 8px; }
+  22%  { transform: translate3d(-7%, 16%, 0) scale(1.05); background-position: -10px 45px, 20px 40px; }
+  48%  { transform: translate3d(5%, 48%, 0) scale(1.12); background-position: 40px 100px, -15px 95px; }
+  70%  { transform: translate3d(-6.5%, 72%, 0) scale(1.06); background-position: 5px 160px, 28px 150px; }
+  100% { transform: translate3d(4%, 120%, 0) scale(1.1); background-position: 20px 240px, 0 230px; }
+}
+@keyframes flakeFallC {
+  0%   { transform: translate3d(-1%, -8%, 0); background-position: 8px 0, 50px 0, 0 15px; }
+  15%  { transform: translate3d(4.5%, 10%, 0); background-position: 30px 22px, 20px 30px, 14px 35px; }
+  33%  { transform: translate3d(-6%, 28%, 0); background-position: -15px 60px, 70px 65px, -10px 70px; }
+  58%  { transform: translate3d(7%, 58%, 0); background-position: 35px 120px, 10px 130px, 25px 125px; }
+  82%  { transform: translate3d(-4.5%, 84%, 0); background-position: 0 175px, 55px 180px, 8px 185px; }
+  100% { transform: translate3d(2%, 114%, 0); background-position: 8px 220px, 50px 230px, 0 235px; }
+}
+@keyframes flakeFallD {
+  0%   { transform: translate3d(6%, -12%, 0) rotate(-12deg); background-position: 0 0, 40px 0; }
+  28%  { transform: translate3d(-8%, 24%, 0) rotate(14deg); background-position: 25px 55px, -20px 60px; }
+  50%  { transform: translate3d(9%, 50%, 0) rotate(-8deg); background-position: -18px 105px, 45px 100px; }
+  78%  { transform: translate3d(-5%, 80%, 0) rotate(16deg); background-position: 30px 170px, 0 165px; }
+  100% { transform: translate3d(7%, 118%, 0) rotate(-6deg); background-position: 0 230px, 40px 225px; }
+}
+@keyframes flakeFallE {
+  0%   { transform: translate3d(-5%, -16%, 0); background-position: 12px 0, 0 20px, 60px 0; }
+  25%  { transform: translate3d(8%, 18%, 0); background-position: -20px 50px, 30px 55px, 20px 45px; }
+  45%  { transform: translate3d(-9%, 40%, 0); background-position: 40px 95px, -10px 100px, 80px 90px; }
+  68%  { transform: translate3d(6%, 68%, 0); background-position: 0 155px, 25px 150px, 30px 160px; }
+  88%  { transform: translate3d(-7%, 90%, 0); background-position: 22px 200px, -15px 195px, 50px 205px; }
+  100% { transform: translate3d(5%, 124%, 0); background-position: 12px 250px, 0 245px, 60px 255px; }
 }
 
 html[data-season="christmas"] .hero__season-glow {
@@ -2630,7 +2685,8 @@ html[data-season="spring"] .hero__title::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-season="christmas"] .season-flakes { animation: none; }
+  html[data-season="christmas"] .season-flakes,
+  html[data-season="christmas"] .season-flake { animation: none !important; }
 }
 
 html[data-season="christmas"] .hero__season-decor::before {
@@ -2754,17 +2810,15 @@ html[data-season="spring"] .hero::after {
 
 /* denser christmas snow + bigger ornaments */
 html[data-season="christmas"] .season-flakes {
-  opacity: 0.82 !important;
-  background-image:
-    radial-gradient(circle, #fff 0 1.35px, transparent 1.65px),
-    radial-gradient(circle, rgba(255,255,255,0.85) 0 1.05px, transparent 1.35px),
-    radial-gradient(circle, rgba(255,255,255,0.7) 0 1.7px, transparent 2px),
-    radial-gradient(circle, rgba(212,160,23,0.45) 0 1.1px, transparent 1.4px) !important;
-  background-size: 72px 96px, 118px 142px, 52px 78px, 158px 188px !important;
-  animation:
-    seasonSnow 10.5s ease-in-out infinite,
-    seasonSnowDrift 6.5s ease-in-out infinite !important;
+  opacity: 1 !important;
+  background: none !important;
+  animation: none !important;
 }
+html[data-season="christmas"] .season-flake--a { animation-duration: 8.2s !important; }
+html[data-season="christmas"] .season-flake--b { animation-duration: 13.4s !important; }
+html[data-season="christmas"] .season-flake--c { animation-duration: 10.6s !important; }
+html[data-season="christmas"] .season-flake--d { animation-duration: 7.1s !important; }
+html[data-season="christmas"] .season-flake--e { animation-duration: 16.2s !important; }
 html[data-season="christmas"] .season-ornament--tl,
 html[data-season="christmas"] .season-ornament--tr {
   width: 6.4rem !important;
@@ -2774,10 +2828,11 @@ html[data-season="christmas"] .season-ornament--tr {
 }
 html[data-season="christmas"] .season-ornament--bl,
 html[data-season="christmas"] .season-ornament--br {
-  width: 4.6rem !important;
-  height: 4.6rem !important;
-  opacity: 0.92 !important;
-  bottom: 8% !important;
+  width: 3.6rem !important;
+  height: 3.6rem !important;
+  opacity: 0.8 !important;
+  bottom: auto !important;
+  top: 48% !important;
 }
 html[data-season="christmas"] .season-lights {
   height: 2.1rem !important;
@@ -2856,6 +2911,7 @@ html[data-season="spring"] .season-flakes {
   html[data-season="christmas"] .hero::after,
   html[data-season="spring"] .hero::after,
   html[data-season="christmas"] .season-flakes,
+  html[data-season="christmas"] .season-flake,
   html[data-season="spring"] .season-flakes { animation: none !important; }
 }
 
@@ -2981,15 +3037,37 @@ html[data-season="spring"] .season-mark {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.28rem;
-  padding: 0.55rem 0;
+  padding: 0.55rem 0.15rem 0.6rem;
+  margin: 0 -0.15rem;
   color: var(--ink);
   text-decoration: none;
-  border-bottom: 1px solid transparent;
-  transition: opacity 0.2s var(--ease);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 6px;
+  transition:
+    color 0.18s var(--ease),
+    background 0.18s var(--ease),
+    border-color 0.18s var(--ease),
+    transform 0.18s var(--ease),
+    box-shadow 0.18s var(--ease);
 }
 .linkgrid__item:hover,
 .linkgrid__item:focus-visible {
-  opacity: 0.62;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--panel-hover) 88%, transparent);
+  border-bottom-color: var(--ink);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.06);
+  outline: none;
+}
+.linkgrid__item:hover .linkgrid__label,
+.linkgrid__item:focus-visible .linkgrid__label {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+.linkgrid__item:hover .linkgrid__meta,
+.linkgrid__item:focus-visible .linkgrid__meta {
+  color: var(--ink-soft);
 }
 .linkgrid__label {
   font-size: 1.05rem;
@@ -3002,6 +3080,7 @@ html[data-season="spring"] .season-mark {
   font-size: 0.78rem;
   color: var(--ink-muted);
   letter-spacing: 0.02em;
+  transition: color 0.18s var(--ease);
 }
 
 /* Undo calm mutes — restore the festive look OAO approved */
@@ -3018,11 +3097,8 @@ html[data-season="christmas"] .season-ornament--tr {
 }
 html[data-season="christmas"] .season-ornament--bl,
 html[data-season="christmas"] .season-ornament--br {
-  display: block !important;
-  width: 4.2rem !important;
-  height: 4.2rem !important;
-  opacity: 0.88 !important;
-  bottom: 8% !important;
+  /* keep the hero photo corners clean and soft-rounded */
+  display: none !important;
 }
 html[data-season="christmas"] .season-lights {
   height: 1.9rem !important;
@@ -3030,7 +3106,8 @@ html[data-season="christmas"] .season-lights {
   filter: drop-shadow(0 0 6px rgba(212,160,23,0.45)) !important;
 }
 html[data-season="christmas"] .season-flakes {
-  opacity: 0.78 !important;
+  opacity: 1 !important;
+  background: none !important;
 }
 html[data-season="christmas"] .hero__season-glow {
   opacity: 0.48 !important;
@@ -3112,4 +3189,10 @@ html[data-season="spring"] .shell.hero__intro {
     padding-left: 0 !important;
     padding-right: 0 !important;
   }
+}
+
+
+@keyframes seasonSnow {
+  from { background-position: 10px 0, 40px 20px, 70px -10px; }
+  to { background-position: 10px 110px, 40px 180px, 70px 85px; }
 }
