@@ -3291,3 +3291,83 @@ html[data-season="spring"] .season-ornament--tr {
   html[data-season="spring"] .season-ornament--tl,
   html[data-season="spring"] .season-ornament--tr { animation: none !important; }
 }
+
+
+/* === spring festival background: lion, knot, window flower (preview 20261216b) === */
+.hero__spring-bg {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 52%, transparent 72%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 52%, transparent 72%);
+}
+html[data-season="spring"] .hero__spring-bg {
+  display: block;
+}
+.spring-motif {
+  position: absolute;
+  pointer-events: none;
+}
+.spring-motif svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.spring-motif--lion {
+  left: 4.4rem;
+  top: 8.4rem;
+  width: min(28vw, 17.5rem);
+  opacity: 0.84;
+}
+.spring-motif--knot {
+  right: 4.8rem;
+  top: 4.6rem;
+  width: min(15vw, 10rem);
+  opacity: 0.88;
+}
+.spring-motif--window {
+  right: 6.2rem;
+  top: 20.5rem;
+  width: min(18vw, 12.5rem);
+  opacity: 0.8;
+}
+/* keep lanterns above the couplets so they no longer overlap */
+html[data-season="spring"] .season-banner {
+  top: 8.1rem;
+}
+html[data-season="spring"] .season-ornament--tl,
+html[data-season="spring"] .season-ornament--tr {
+  z-index: 3;
+}
+@media (max-width: 899px) {
+  .spring-motif--lion { width: min(34vw, 11rem); opacity: 0.7; top: 8rem; }
+  .spring-motif--knot { width: min(20vw, 6.8rem); opacity: 0.75; top: 5.4rem; right: 3.6rem; }
+  .spring-motif--window { width: min(22vw, 7.5rem); opacity: 0.62; right: 4.2rem; top: 16rem; }
+}
+@media (max-width: 560px) {
+  .spring-motif--window { display: none; }
+  .spring-motif--lion { width: 8.5rem; opacity: 0.5; }
+  .spring-motif--knot { width: 5.2rem; opacity: 0.58; }
+}
+
+@media (max-width: 720px) {
+  .spring-motif--lion {
+    left: 0.4rem;
+    top: auto;
+    bottom: 34%;
+    width: 6.4rem;
+    opacity: 0.78;
+    z-index: 1;
+  }
+  .spring-motif--knot {
+    right: 0.3rem;
+    top: auto;
+    bottom: 32%;
+    width: 4.2rem;
+    opacity: 0.8;
+  }
+  .spring-motif--window { display: none; }
+}

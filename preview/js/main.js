@@ -1737,21 +1737,24 @@ document.querySelectorAll(".gate").forEach((el) => {
     var w = canvas.width / dpr;
     var h = canvas.height / dpr;
     if (isSpring()) {
-      var petal = 5 + Math.random() * 7;
+      var petal = 7 + Math.random() * 8;
       return {
         petal: true,
-        gold: Math.random() > 0.72,
+        blossom: Math.random() > 0.38,
+        gold: Math.random() > 0.78,
         x: Math.random() * w,
-        y: spawnTop ? -16 - Math.random() * h * 0.25 : Math.random() * h,
+        y: spawnTop ? -20 - Math.random() * h * 0.3 : Math.random() * h,
         r: petal,
-        vy: 0.28 + Math.random() * 0.55,
-        vx: (Math.random() - 0.5) * 0.35,
-        amp: 0.8 + Math.random() * 1.8,
-        freq: 0.006 + Math.random() * 0.01,
+        vy: 0.22 + Math.random() * 0.38,
+        vx: (Math.random() - 0.5) * 0.22,
+        amp: 1.4 + Math.random() * 2.4,
+        freq: 0.008 + Math.random() * 0.012,
         phase: Math.random() * Math.PI * 2,
         rot: Math.random() * Math.PI * 2,
-        vr: (Math.random() - 0.5) * 0.025,
-        alpha: 0.55 + Math.random() * 0.35
+        vr: (Math.random() - 0.5) * 0.018,
+        flip: Math.random() * Math.PI * 2,
+        flipSpeed: 0.018 + Math.random() * 0.03,
+        alpha: 0.62 + Math.random() * 0.3
       };
     }
     var size = 1.2 + Math.random() * 3.8;
@@ -1779,22 +1782,36 @@ document.querySelectorAll(".gate").forEach((el) => {
     for (var i = 0; i < count; i++) flakes.push(makeFlake(false));
   }
   function drawPetal(f) {
+    var flutter = 0.38 + Math.abs(Math.cos(f.flip || 0)) * 0.62;
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.rotate(f.rot);
+    ctx.scale(flutter, 1);
     ctx.globalAlpha = f.alpha;
-    ctx.fillStyle = f.gold ? "#d4a017" : "#c62828";
-    ctx.beginPath();
-    ctx.moveTo(0, -f.r);
-    ctx.bezierCurveTo(f.r * 0.85, -f.r * 0.55, f.r * 0.95, f.r * 0.35, 0, f.r * 0.95);
-    ctx.bezierCurveTo(-f.r * 0.95, f.r * 0.35, -f.r * 0.85, -f.r * 0.55, 0, -f.r);
-    ctx.fill();
-    ctx.strokeStyle = f.gold ? "rgba(156, 28, 18, 0.35)" : "rgba(212, 160, 23, 0.55)";
-    ctx.lineWidth = Math.max(0.6, f.r * 0.08);
-    ctx.beginPath();
-    ctx.moveTo(0, -f.r * 0.55);
-    ctx.quadraticCurveTo(f.r * 0.08, 0, 0, f.r * 0.55);
-    ctx.stroke();
+    var fill = f.gold ? "#d4a017" : "#d32f2f";
+    if (f.blossom) {
+      for (var i = 0; i < 5; i++) {
+        ctx.save();
+        ctx.rotate((Math.PI * 2 * i) / 5);
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.ellipse(0, -f.r * 0.48, f.r * 0.34, f.r * 0.52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = f.gold ? "#9c1c12" : "#f6d27a";
+      ctx.beginPath();
+      ctx.arc(0, 0, f.r * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(0, -f.r * 0.15);
+      ctx.bezierCurveTo(f.r * 0.7, -f.r * 0.95, f.r * 0.95, -f.r * 0.1, f.r * 0.15, f.r * 0.85);
+      ctx.bezierCurveTo(-f.r * 0.15, f.r * 0.45, -f.r * 0.85, f.r * 0.15, -f.r * 0.55, -f.r * 0.45);
+      ctx.bezierCurveTo(-f.r * 0.35, -f.r * 0.85, -f.r * 0.05, -f.r * 0.55, 0, -f.r * 0.15);
+      ctx.fill();
+    }
     ctx.restore();
   }
   function drawFlake(f) {
@@ -1838,9 +1855,16 @@ document.querySelectorAll(".gate").forEach((el) => {
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
       f.phase += f.freq;
-      f.x += f.vx + Math.sin(f.phase) * f.amp * 0.35 + wind * (0.35 + f.r * 0.08);
-      f.y += f.vy * (0.85 + Math.abs(Math.sin(f.phase * 0.7)) * 0.35);
-      f.rot += f.vr;
+      if (f.petal) {
+        f.flip = (f.flip || 0) + (f.flipSpeed || 0.02);
+        f.x += f.vx + Math.sin(f.phase) * f.amp * 0.55 + wind * 0.45;
+        f.y += f.vy * (0.75 + Math.abs(Math.sin(f.phase * 0.6)) * 0.45);
+        f.rot += f.vr + Math.sin(f.phase) * 0.012;
+      } else {
+        f.x += f.vx + Math.sin(f.phase) * f.amp * 0.35 + wind * (0.35 + f.r * 0.08);
+        f.y += f.vy * (0.85 + Math.abs(Math.sin(f.phase * 0.7)) * 0.35);
+        f.rot += f.vr;
+      }
       if (f.y > h + 12) {
         flakes[i] = makeFlake(true);
         flakes[i].y = -12 - Math.random() * 40;
