@@ -3258,3 +3258,36 @@ html[data-season="christmas"] .season-flake {
 @media (prefers-reduced-motion: reduce) {
   html[data-season="christmas"] .season-snow-canvas { display: none !important; }
 }
+
+
+/* === spring festival petals + lantern sway (preview 20261216a) === */
+html[data-season="spring"] .season-snow-canvas {
+  display: block;
+}
+html[data-season="spring"] .hero__intro,
+html[data-season="spring"] .shell.hero__intro {
+  position: relative;
+  z-index: 5;
+}
+html[data-season="spring"] .hero__shot {
+  position: relative;
+  z-index: 3;
+}
+html[data-season="spring"] .season-ornament--tl,
+html[data-season="spring"] .season-ornament--tr {
+  transform-origin: 50% 0%;
+  animation: lanternSway 4.6s ease-in-out infinite;
+}
+html[data-season="spring"] .season-ornament--tr {
+  animation-delay: -2.1s;
+  animation-duration: 5.4s;
+}
+@keyframes lanternSway {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-season="spring"] .season-snow-canvas { display: none !important; }
+  html[data-season="spring"] .season-ornament--tl,
+  html[data-season="spring"] .season-ornament--tr { animation: none !important; }
+}

@@ -1710,8 +1710,17 @@ document.querySelectorAll(".gate").forEach((el) => {
   function reduced() {
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
+  function seasonName() {
+    return document.documentElement.getAttribute("data-season") || "";
+  }
   function isChristmas() {
-    return document.documentElement.getAttribute("data-season") === "christmas";
+    return seasonName() === "christmas";
+  }
+  function isSpring() {
+    return seasonName() === "spring";
+  }
+  function isFestive() {
+    return isChristmas() || isSpring();
   }
   function resize() {
     var parent = canvas.parentElement;
@@ -1727,6 +1736,24 @@ document.querySelectorAll(".gate").forEach((el) => {
   function makeFlake(spawnTop) {
     var w = canvas.width / dpr;
     var h = canvas.height / dpr;
+    if (isSpring()) {
+      var petal = 5 + Math.random() * 7;
+      return {
+        petal: true,
+        gold: Math.random() > 0.72,
+        x: Math.random() * w,
+        y: spawnTop ? -16 - Math.random() * h * 0.25 : Math.random() * h,
+        r: petal,
+        vy: 0.28 + Math.random() * 0.55,
+        vx: (Math.random() - 0.5) * 0.35,
+        amp: 0.8 + Math.random() * 1.8,
+        freq: 0.006 + Math.random() * 0.01,
+        phase: Math.random() * Math.PI * 2,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.025,
+        alpha: 0.55 + Math.random() * 0.35
+      };
+    }
     var size = 1.2 + Math.random() * 3.8;
     return {
       x: Math.random() * w,
@@ -1745,11 +1772,36 @@ document.querySelectorAll(".gate").forEach((el) => {
   }
   function seed() {
     var w = canvas.width / dpr;
-    var count = Math.round(Math.min(140, Math.max(55, w / 9)));
+    var count = isSpring()
+      ? Math.round(Math.min(42, Math.max(18, w / 32)))
+      : Math.round(Math.min(140, Math.max(55, w / 9)));
     flakes = [];
     for (var i = 0; i < count; i++) flakes.push(makeFlake(false));
   }
+  function drawPetal(f) {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.rot);
+    ctx.globalAlpha = f.alpha;
+    ctx.fillStyle = f.gold ? "#d4a017" : "#c62828";
+    ctx.beginPath();
+    ctx.moveTo(0, -f.r);
+    ctx.bezierCurveTo(f.r * 0.85, -f.r * 0.55, f.r * 0.95, f.r * 0.35, 0, f.r * 0.95);
+    ctx.bezierCurveTo(-f.r * 0.95, f.r * 0.35, -f.r * 0.85, -f.r * 0.55, 0, -f.r);
+    ctx.fill();
+    ctx.strokeStyle = f.gold ? "rgba(156, 28, 18, 0.35)" : "rgba(212, 160, 23, 0.55)";
+    ctx.lineWidth = Math.max(0.6, f.r * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(0, -f.r * 0.55);
+    ctx.quadraticCurveTo(f.r * 0.08, 0, 0, f.r * 0.55);
+    ctx.stroke();
+    ctx.restore();
+  }
   function drawFlake(f) {
+    if (f.petal) {
+      drawPetal(f);
+      return;
+    }
     ctx.save();
     ctx.translate(f.x, f.y);
     ctx.rotate(f.rot);
@@ -1801,8 +1853,9 @@ document.querySelectorAll(".gate").forEach((el) => {
     }
     raf = requestAnimationFrame(tick);
   }
+  var mode = "";
   function start() {
-    if (running || reduced() || !isChristmas()) return;
+    if (running || reduced() || !isFestive()) return;
     resize();
     seed();
     running = true;
@@ -1819,8 +1872,16 @@ document.querySelectorAll(".gate").forEach((el) => {
     }
   }
   function sync() {
-    if (isChristmas() && !reduced()) start();
-    else stop();
+    var next = isFestive() && !reduced() ? seasonName() : "";
+    if (!next) {
+      mode = "";
+      stop();
+      return;
+    }
+    if (running && mode === next) return;
+    stop();
+    mode = next;
+    start();
   }
   window.addEventListener("resize", function () {
     if (!running) return;
