@@ -3371,3 +3371,89 @@ html[data-season="spring"] .season-ornament--tr {
   }
   .spring-motif--window { display: none; }
 }
+
+/* === mobile optimization (preview 20261216c) === */
+.spring-motif-row { display: none; }
+
+/* narrow phones (~360px): keep the header controls on one row, as on 390px */
+@media (max-width: 374px) {
+  .topbar__right { gap: 0.3rem 0.35rem; }
+  .topbar__right .seg__btn { padding-left: 0.45rem; padding-right: 0.45rem; }
+}
+
+@media (max-width: 639px) {
+  /* Spring: keep the couplets, but hold the hero text clear of them */
+  html[data-season="spring"] .shell.hero__intro {
+    padding-left: 2.6rem !important;
+    padding-right: 2.6rem !important;
+  }
+  html[data-season="spring"] .hero__sub { font-size: 1.3rem; }
+  /* reserve a band between the lead and the entrance cards for the motifs */
+  html[data-season="spring"] .hero__lead { margin-bottom: 7.6rem; }
+  html[data-season="spring"] .hero__spring-bg .spring-motif { display: none; }
+  html[data-season="spring"] .spring-motif-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: min(100%, 21rem);
+    margin: -6.6rem auto 1rem;
+    padding: 0 0.25rem;
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+  html[data-season="spring"] .spring-motif-row .spring-motif {
+    position: static;
+    top: auto;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    display: block;
+  }
+  html[data-season="spring"] .spring-motif-row .spring-motif--lion { width: 5.6rem; opacity: 0.9; order: 1; }
+  html[data-season="spring"] .spring-motif-row .spring-motif--window { width: 4.8rem; opacity: 0.85; order: 2; }
+  html[data-season="spring"] .spring-motif-row .spring-motif--knot { width: 3.4rem; opacity: 0.9; order: 3; }
+  /* spring corner ornaments sat on the hero photo on phones */
+  html[data-season="spring"] .season-ornament--bl,
+  html[data-season="spring"] .season-ornament--br { display: none !important; }
+
+  /* Christmas: move the background trees down beside the entrance cards, clear of the hero text */
+  html[data-season="christmas"] .hero__xmas-bg {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  html[data-season="christmas"] .season-tree--right,
+  html[data-season="christmas"] .season-tree--left {
+    top: auto;
+    bottom: calc(4.86rem + (100vw - 2 * var(--pad)) * 0.5625);
+    /* fit the side gutter beside the 14.375rem entrance cards */
+    width: min(5.6rem, calc((100vw - 14.375rem) / 2 + 0.35rem));
+    opacity: 0.55;
+  }
+  html[data-season="christmas"] .season-tree--right { right: -0.6rem; }
+  html[data-season="christmas"] .season-tree--left {
+    display: block;
+    left: -0.6rem;
+  }
+}
+
+/* single-column feature grid: let it shrink below the image's intrinsic minimum (fixes 4px sideways scroll under ~344px) */
+@media (max-width: 899px) {
+  .feature__grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* very small phones (~320px) */
+@media (max-width: 339px) {
+  .topbar__right { gap: 0.25rem 0.3rem; }
+  .topbar__right .seg__btn { padding-left: 0.36rem; padding-right: 0.36rem; min-width: 0; }
+  .topbar__right .wallet-btn { padding-left: 0.7rem; padding-right: 0.7rem; }
+  html[data-season="spring"] .shell.hero__intro {
+    padding-left: 2.9rem !important;
+    padding-right: 2.9rem !important;
+  }
+}
+
+/* phones: the date strip's ‹ › arrows left only a sliver of the next day tab visible; let the strip use the full width and scroll by swipe */
+@media (max-width: 639px) {
+  .whats-on__dates-nav { display: none; }
+}
