@@ -3520,3 +3520,167 @@ html[data-season="spring"] .season-ornament--tr {
     width: min(100%, 58rem);
   }
 }
+
+/* === 20261223e: keep About text inside the card on narrow phones === */
+.about__grid,
+.about__copy,
+.about__log,
+.quote {
+  min-width: 0;
+  max-width: 100%;
+}
+#about .block__title,
+.about__copy p,
+.quote p,
+.quote cite {
+  min-width: 0;
+  max-width: 100%;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-break: strict;
+}
+/* === 20261223f: keep 连接登录 and every section inside its card and the viewport on phones === */
+/* phones / enlarged text: allow Chinese to break between characters when a
+   punctuation-delimited run is wider than its card (desktop keeps keep-all) */
+@media (max-width: 899px) {
+  body {
+    word-break: normal;
+    overflow-wrap: break-word;
+    line-break: strict;
+  }
+}
+.login-band__inner {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 860px) {
+  .login-band__inner {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+.gallery__grid,
+.whats-on__grid,
+.linkgrid,
+.scanner-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 720px) {
+  .gallery__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 640px) {
+  .whats-on__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scanner-form { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@media (min-width: 1024px) {
+  .whats-on__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 720px) {
+  .linkgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.login-band__inner > *,
+.login-band__copy,
+.login-band__panel,
+.identity-card__row,
+.login-count,
+.scanner-panel,
+.scanner-form > *,
+.gallery__grid > *,
+.whats-on__grid > *,
+.linkgrid > li,
+.shell > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.login-band__title,
+.login-band__desc,
+.wallet-stage,
+.wallet-help,
+.wallet-error,
+.identity-card__status,
+.login-count__pending,
+.login-count__label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.identity-card__row > * { max-width: 100%; }
+/* hero entrance cards: fixed-height cards with nowrap titles clipped long titles on very narrow screens / enlarged text */
+.hero__gates .gate {
+  height: auto;
+  max-height: none;
+}
+.hero__gates .gate__main,
+.hero__gates .gate__title,
+.hero__gates .gate__meta {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 639px) {
+  .hero__gates.hero__gates--4 .gate__title {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+}
+.hero__caption {
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.hero__caption > * { min-width: 0; max-width: 100%; }
+@media (max-width: 339px) {
+  .hero__gates .gate {
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+  }
+}
+/* wallet picker dialog: rows wider than the dialog on narrow screens / enlarged text */
+.wallet-modal__list {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wallet-modal__list > li,
+.wallet-choice {
+  min-width: 0;
+  max-width: 100%;
+}
+.wallet-choice {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+/* wallet names are single Latin words: keep them whole, break only if a word cannot fit */
+.wallet-choice__name,
+.wallet-choice__rdns {
+  overflow-wrap: break-word;
+}
+.wallet-modal__title { word-break: keep-all; }
+/* narrow dialogs: give the wallet rows room so names are not squeezed into broken fragments */
+@media (max-width: 420px) {
+  .wallet-modal {
+    max-width: calc(100vw - 1rem);
+  }
+  .wallet-modal__panel {
+    padding-left: 0.85rem;
+    padding-right: 0.85rem;
+  }
+  .wallet-choice {
+    gap: 0.6rem;
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
+  }
+}
+@media (max-width: 339px) {
+  .wallet-modal__panel {
+    padding-left: 0.7rem;
+    padding-right: 0.7rem;
+  }
+  .wallet-choice {
+    gap: 0.5rem;
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+  }
+  .wallet-choice__go { display: none; }
+}
+/* signed in with a long ENS name: the header button shows the name and must stay inside the header */
+.topbar__right { min-width: 0; max-width: 100%; }
+.wallet-btn {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
