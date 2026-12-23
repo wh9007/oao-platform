@@ -13,9 +13,72 @@
   <meta property="og:url" content="https://wh9007.github.io/oao-platform/">
   <meta name="twitter:card" content="summary_large_image">
   <title data-i18n data-zh="OAO · oao.eth" data-en="OAO · oao.eth">OAO · oao.eth</title>
-  <link rel="stylesheet" href="./css/styles.css?v=20261216c">
+  <link rel="stylesheet" href="./css/styles.css?v=20261223d">
   <meta name="theme-color" id="theme-color-dynamic" content="#f5f5f7">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000000'/%3E%3Ctext x='50%25' y='54%25' text-anchor='middle' font-family='system-ui,sans-serif' font-size='26' font-weight='700' fill='%23f5f5f7'%3EO%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="./favicon.ico?v=20261223d" sizes="16x16 32x32 48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="./images/favicon-32.png?v=20261223d">
+  <link rel="icon" type="image/png" sizes="48x48" href="./images/favicon-48.png?v=20261223d">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=20261223d">
+  <script>
+    /* Christmas-day OAO logo (20261223d).
+       ?logo=christmas forces the Santa-hat logo, ?logo=normal forces the current logo.
+       Otherwise pages under /preview/ always show the Christmas logo so it can be reviewed before Dec 25;
+       anywhere else (the live site) shows it only when the local date is December 25,
+       using the same local-date clock as the season windows. */
+    (function () {
+      var christmas = false;
+      try {
+        var q = new URLSearchParams(location.search).get("logo");
+        if (q === "christmas") christmas = true;
+        else if (q === "normal") christmas = false;
+        else if (/(^|\/)preview(\/|$)/.test(location.pathname)) christmas = true;
+        else {
+          var now = new Date();
+          christmas = now.getMonth() === 11 && now.getDate() === 25;
+        }
+      } catch (e) {}
+      var html = document.documentElement;
+      html.setAttribute("data-logo", christmas ? "christmas" : "normal");
+      if (!christmas) return;
+      function setHref(sel, href) {
+        var links = document.querySelectorAll(sel);
+        for (var i = 0; i < links.length; i++) links[i].setAttribute("href", href);
+      }
+      setHref('link[rel="icon"][href*="favicon.ico"]', "./favicon-christmas.ico?v=20261223d");
+      setHref('link[rel="icon"][sizes="32x32"]', "./images/favicon-christmas-32.png?v=20261223d");
+      setHref('link[rel="icon"][sizes="48x48"]', "./images/favicon-christmas-48.png?v=20261223d");
+      setHref('link[rel="apple-touch-icon"]', "./apple-touch-icon-christmas.png?v=20261223d");
+      function apply(img) {
+        if (!img || img.nodeType !== 1 || !img.matches) return;
+        if (img.matches("img.brand__logo, img.footer__logo")) {
+          img.setAttribute("src", "./images/oao-logo-christmas.svg?v=20261223d");
+        } else if (img.matches("img.hero__logo")) {
+          img.setAttribute("src", "./images/oao-logo-hero-christmas.svg?v=20261223d");
+          img.setAttribute("width", "965");
+          img.setAttribute("height", "629");
+        }
+      }
+      function scan(node) {
+        apply(node);
+        if (node.querySelectorAll) {
+          var imgs = node.querySelectorAll("img.brand__logo, img.footer__logo, img.hero__logo");
+          for (var i = 0; i < imgs.length; i++) apply(imgs[i]);
+        }
+      }
+      if (window.MutationObserver) {
+        var obs = new MutationObserver(function (records) {
+          for (var i = 0; i < records.length; i++) {
+            var added = records[i].addedNodes;
+            for (var j = 0; j < added.length; j++) scan(added[j]);
+          }
+        });
+        obs.observe(html, { childList: true, subtree: true });
+        document.addEventListener("DOMContentLoaded", function () { scan(document); obs.disconnect(); });
+      } else {
+        document.addEventListener("DOMContentLoaded", function () { scan(document); });
+      }
+    })();
+  </script>
   <script>
     (function () {
       var THEME_KEY = "oao-theme";
@@ -120,7 +183,7 @@
   <header class="topbar">
     <div class="shell topbar__inner">
       <a class="brand" href="./index.html" aria-label="OAO · oao.eth">
-        <span class="brand__mark">OAO</span>
+        <img class="brand__logo" src="./images/oao-logo.svg?v=20261223d" width="40" height="40" alt="" decoding="async">
         <span class="brand__ens">oao.eth</span>
       </a>
 
@@ -351,7 +414,7 @@
       <div class="shell hero__intro">
         <p class="season-mark reveal" id="season-mark" hidden></p>
         <p class="hero__kicker reveal">oao.eth · oao.dcl.eth</p>
-        <h1 class="hero__title reveal" id="hero-title">OAO</h1>
+        <h1 class="hero__title reveal" id="hero-title"><span class="hero__title-text">OAO</span><img class="hero__logo" src="./images/oao-logo-hero-red.svg?v=20261223d" width="965" height="441" alt="" decoding="async"></h1>
         <p class="hero__sub reveal" data-i18n
           data-zh="扎根 ENS、生长在 Decentraland 的 Web3 身份"
           data-en="A Web3 identity rooted in ENS and growing in Decentraland.">
@@ -471,7 +534,7 @@
           </svg>
         </div>
       </div>
-        <div class="hero__gates hero__gates--3 reveal" aria-label="入口">
+        <div class="hero__gates hero__gates--3 hero__gates--4 reveal" aria-label="入口">
           <div class="gate">
             <a class="gate__main" href="https://decentraland.org/jump/?position=94,41" target="_blank" rel="noopener noreferrer">
               <span class="gate__title gate__title--latin">OAO Home</span>
@@ -488,6 +551,13 @@
             <a class="gate__main" href="#scanner">
               <span class="gate__title" data-i18n data-zh="ENS 身份扫描" data-en="ENS identity scan">ENS 身份扫描</span>
               <span class="gate__meta" data-i18n data-zh="analyze_ens · MCP" data-en="analyze_ens · MCP">analyze_ens · MCP</span>
+            </a>
+          </div>
+          <div class="gate">
+            <a class="gate__main" href="https://decentraland.org/invite/OAO" target="_blank" rel="noopener noreferrer"
+               title="官方邀请链接。新用户请用电脑打开，完成注册并进入创世城后邀请生效。">
+              <span class="gate__title" data-i18n data-zh="加入 Decentraland" data-en="Join Decentraland">加入 Decentraland</span>
+              <span class="gate__meta" data-i18n data-zh="官方邀请" data-en="Official invite">官方邀请</span>
             </a>
           </div>
         </div>
@@ -732,19 +802,6 @@
             </a>
           </li>
           <li>
-            <a class="linkgrid__item" href="https://decentraland.org/invite/OAO" target="_blank" rel="noopener noreferrer"
-               title="官方邀请链接。新用户请用电脑打开，完成注册并进入创世城后邀请生效。">
-              <span class="linkgrid__label" data-i18n data-zh="加入 Decentraland" data-en="Join Decentraland">加入 Decentraland</span>
-              <span class="linkgrid__meta" data-i18n data-zh="官方邀请" data-en="Official invite">官方邀请</span>
-            </a>
-          </li>
-          <li>
-            <a class="linkgrid__item" href="https://app.ens.domains/oao.eth" target="_blank" rel="noopener noreferrer">
-              <span class="linkgrid__label">ENS</span>
-              <span class="linkgrid__meta">oao.eth</span>
-            </a>
-          </li>
-          <li>
             <a class="linkgrid__item" href="https://x.com/OAOETH" target="_blank" rel="noopener noreferrer">
               <span class="linkgrid__label">X</span>
               <span class="linkgrid__meta">@OAOETH</span>
@@ -800,27 +857,12 @@
       </div>
     </section>
 
-    <section class="closing">
-      <div class="shell closing__inner reveal">
-        <div class="closing__copy">
-          <p class="eyebrow" data-i18n data-zh="下一步" data-en="Next">下一步</p>
-          <h2 data-i18n data-zh="进入第二层空间" data-en="Enter the second layer">进入第二层空间</h2>
-          <p data-i18n data-zh="从网页到 Decentraland，一步抵达 oao.dcl.eth。" data-en="From the web to Decentraland—one step to oao.dcl.eth.">从网页到 Decentraland，一步抵达 oao.dcl.eth。</p>
-        </div>
-        <a class="btn btn--primary btn--lg"
-           href="https://decentraland.org/jump/?realm=oao.dcl.eth"
-           target="_blank" rel="noopener noreferrer">
-          <span data-i18n data-zh="进入 oao.dcl.eth" data-en="Enter oao.dcl.eth">进入 oao.dcl.eth</span>
-          <span class="btn__glyph" aria-hidden="true">↗</span>
-        </a>
-      </div>
-    </section>
   </main>
 
   <footer class="footer">
     <div class="shell footer__inner">
       <div class="footer__brand">
-        <span class="footer__mark">OAO</span>
+        <img class="footer__logo" src="./images/oao-logo.svg?v=20261223d" width="44" height="44" alt="OAO" decoding="async" loading="lazy">
         <span class="footer__ens">oao.eth</span>
       </div>
       <nav class="footer__links" aria-label="Footer">
@@ -828,7 +870,6 @@
         <a href="https://decentraland.org/jump/?realm=oao.dcl.eth" target="_blank" rel="noopener noreferrer">oao.dcl.eth</a>
         <a href="https://decentraland.org/social/communities/3dfc91bd-c80e-4bde-8813-152871b0977a" target="_blank" rel="noopener noreferrer"
           data-i18n data-zh="OAO社区" data-en="OAO Community">OAO社区</a>
-        <a href="https://app.ens.domains/oao.eth" target="_blank" rel="noopener noreferrer">ENS</a>
         <a href="https://8004scan.io/agents/ethereum/24174" target="_blank" rel="noopener noreferrer">Scanner</a>
         <a href="https://x.com/OAOETH" target="_blank" rel="noopener noreferrer">X</a>
         <a href="mailto:OAO.ETH@OUTLOOK.COM">Email</a>
@@ -884,6 +925,6 @@
       } catch (e) {}
     })();
   </script>
-  <script src="./js/main.js?v=20261216c" defer></script>
+  <script src="./js/main.js?v=20261223d" defer></script>
 </body>
 </html>

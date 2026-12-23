@@ -3457,3 +3457,66 @@ html[data-season="spring"] .season-ornament--tr {
 @media (max-width: 639px) {
   .whats-on__dates-nav { display: none; }
 }
+
+/* === OAO logo (preview 20261223a): red-background white OAO mark replaces the text wordmark in header and footer === */
+.brand,
+.footer__brand {
+  align-items: center;
+}
+.brand__logo,
+.footer__logo {
+  display: block;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.footer__logo {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+@media (max-width: 639px) {
+  .brand__logo { width: 2.25rem; height: 2.25rem; }
+  .brand { gap: 0.45rem; }
+}
+@media (max-width: 339px) {
+  .brand__logo { width: 2rem; height: 2rem; }
+  .brand { gap: 0.35rem; }
+}
+
+/* === Hero wordmark (preview 20261223b): the large hero "OAO" text is replaced by the red-letter transparent-background logo; the text stays for screen readers === */
+.hero__title-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.hero__title .hero__logo {
+  display: block;
+  width: min(100%, clamp(10.4rem, 35vw, 17.5rem));
+  height: auto;
+  margin: 0.1em auto 0.05em;
+  background: none;
+}
+
+/* === 20261223c: four hero gates (invite after ENS scan) === */
+.hero__gates--4 .gate__title {
+  white-space: nowrap;
+}
+@media (min-width: 640px) and (max-width: 959px) {
+  .hero__gates.hero__gates--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 29.5rem);
+  }
+}
+@media (min-width: 960px) {
+  .hero__gates.hero__gates--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: min(100%, 58rem);
+  }
+}
