@@ -3503,3 +3503,20 @@ html[data-season="spring"] .season-ornament--tr {
   margin: 0.1em auto 0.05em;
   background: none;
 }
+
+/* === 20261223c: four hero gates (invite after ENS scan) === */
+.hero__gates--4 .gate__title {
+  white-space: nowrap;
+}
+@media (min-width: 640px) and (max-width: 959px) {
+  .hero__gates.hero__gates--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(100%, 29.5rem);
+  }
+}
+@media (min-width: 960px) {
+  .hero__gates.hero__gates--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: min(100%, 58rem);
+  }
+}
