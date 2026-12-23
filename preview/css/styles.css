@@ -3520,3 +3520,22 @@ html[data-season="spring"] .season-ornament--tr {
     width: min(100%, 58rem);
   }
 }
+
+/* === 20261223e: keep About text inside the card on narrow phones === */
+.about__grid,
+.about__copy,
+.about__log,
+.quote {
+  min-width: 0;
+  max-width: 100%;
+}
+#about .block__title,
+.about__copy p,
+.quote p,
+.quote cite {
+  min-width: 0;
+  max-width: 100%;
+  word-break: normal;
+  overflow-wrap: break-word;
+  line-break: strict;
+}
