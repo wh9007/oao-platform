@@ -3457,3 +3457,28 @@ html[data-season="spring"] .season-ornament--tr {
 @media (max-width: 639px) {
   .whats-on__dates-nav { display: none; }
 }
+
+/* === OAO logo (preview 20261223a): red-background white OAO mark replaces the text wordmark in header and footer === */
+.brand,
+.footer__brand {
+  align-items: center;
+}
+.brand__logo,
+.footer__logo {
+  display: block;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.footer__logo {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+@media (max-width: 639px) {
+  .brand__logo { width: 2.25rem; height: 2.25rem; }
+  .brand { gap: 0.45rem; }
+}
+@media (max-width: 339px) {
+  .brand__logo { width: 2rem; height: 2rem; }
+  .brand { gap: 0.35rem; }
+}
