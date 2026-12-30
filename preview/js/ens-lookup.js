@@ -1464,6 +1464,14 @@
         runLookup(input ? input.value : "");
       }, true);
     }
+    var scanInput = $("scanner-input");
+    if (scanInput) {
+      ["input", "change"].forEach(function (ev) {
+        scanInput.addEventListener(ev, function () {
+          if (!state.result) renderScanIntro();
+        });
+      });
+    }
     // Standalone scan tab (before any lookup): allow deep scan straight away.
     var standalone = $("ens-panel-scan");
     if (standalone) standalone.addEventListener("click", onClick);
