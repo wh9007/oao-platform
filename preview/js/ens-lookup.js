@@ -94,7 +94,7 @@
   root.oaoKeccak256 = keccak256;
 })(typeof window !== "undefined" ? window : globalThis);
 
-/* —— OAO ENS Lookup (preview 20261230b) ——
+/* —— OAO ENS Lookup (preview 20261230c) ——
    Public on-chain ENS lookup for the unified 「ENS 查询与身份扫描」 module.
    Reads Ethereum mainnet through public RPC endpoints (Universal Resolver, ENSv2 registry/registrar,
    ENSv1 registry/registrar). Related names / subnames / history come from the Goldsky ENS index and
@@ -102,7 +102,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "20261230b";
+  var VERSION = "20261230c";
   var RPCS = [
     "https://ethereum-rpc.publicnode.com",
     "https://eth.drpc.org",
@@ -454,6 +454,18 @@
     var out = await rpc("eth_getBalance", [address, "latest"]);
     return BigInt(out);
   }
+  async function ethNonce(address) {
+    var out = await rpc("eth_getTransactionCount", [address, "latest"]);
+    return Number(BigInt(out));
+  }
+  async function loadAccount(r, address) {
+    var pair = await Promise.all([
+      ethBalance(address).catch(function () { return null; }),
+      ethNonce(address).catch(function () { return null; })
+    ]);
+    r.balance = pair[0];
+    r.nonce = pair[1];
+  }
 
   /* ———————————————————————— formatting ———————————————————————— */
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
@@ -634,6 +646,7 @@
       case "com.instagram": return "https://www.instagram.com/" + h;
       case "com.youtube": return "https://www.youtube.com/@" + h;
       case "com.linkedin": return "https://www.linkedin.com/in/" + h;
+      case "xyz.farcaster": return "https://farcaster.xyz/" + h;
       default: return null;
     }
   }
@@ -805,7 +818,7 @@
     if (r.address) {
       r.reverse = await reverseName(r.address).catch(function () { return undefined; });
       r.reverseMatch = r.reverse ? normalizeName(r.reverse) === name : false;
-      r.balance = await ethBalance(r.address).catch(function () { return null; });
+      await loadAccount(r, r.address);
     }
     return r;
   }
@@ -813,7 +826,7 @@
   async function lookupAddress(address) {
     var r = { kind: "address", query: address, address: address, texts: {}, coins: [], notes: [] };
     var primary = await reverseName(address);
-    r.balance = await ethBalance(address).catch(function () { return null; });
+    await loadAccount(r, address);
     if (primary) {
       var sub = await lookupName(normalizeName(primary));
       // only accept the primary name if it forward-resolves back to this address
@@ -825,6 +838,7 @@
         sub.reverse = primary;
         sub.reverseMatch = true;
         sub.balance = r.balance;
+        sub.nonce = r.nonce;
         return sub;
       }
       r.primaryMismatch = primary;
@@ -868,7 +882,7 @@
     return '<a class="ens-link" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(text) + "</a>";
   }
 
-  var SIDEBAR_KEYS = ["url", "email", "com.twitter", "com.github", "com.discord", "org.telegram", "com.reddit"];
+  var SIDEBAR_KEYS = ["url", "email", "com.twitter", "com.github", "com.discord", "org.telegram", "com.reddit", "com.linkedin", "com.instagram", "com.youtube", "xyz.farcaster"];
   var ICONS = {
     url: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 4 6 4 9s-1.2 6-4 9c-2.8-3-4-6-4-9s1.2-6 4-9z"/>',
     email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
@@ -877,6 +891,10 @@
     "com.discord": '<path d="M7.5 6.5a16 16 0 0 1 4.5-.7c1.6 0 3.1.2 4.5.7l1.5-1c2 1 3.2 2.2 3.5 3.2 1.2 3.6 1.5 7.2.8 9.8a13 13 0 0 1-4.7 2.1l-1.3-2M7.5 6.5 6 5.5c-2 1-3.2 2.2-3.5 3.2C1.3 12.3 1 15.9 1.7 18.5a13 13 0 0 0 4.7 2.1l1.3-2m0 0c2.8.8 5.8.8 8.6 0"/><circle cx="8.5" cy="13" r=".8"/><circle cx="15.5" cy="13" r=".8"/>',
     "org.telegram": '<path d="m22 3-7 19-4-8-8-4L22 3zM11 14 22 3"/>',
     "com.reddit": '<path d="M12 7c-4.4 0-8 2.5-8 5.8S7.6 19 12 19s8-2.9 8-6.2S16.4 7 12 7zM12 7l1.5-4 4 1"/><circle cx="9" cy="13" r=".8"/><circle cx="15" cy="13" r=".8"/>',
+    "com.linkedin": '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 10v7M7 7v.01M11 17v-4a2 2 0 0 1 4 0v4M11 10v7"/>',
+    "com.instagram": '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5v.01"/>',
+    "com.youtube": '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="m10 9 5 3-5 3z"/>',
+    "xyz.farcaster": '<path d="M4 5h16l-1.5 3H18v11h-3v-6a3 3 0 0 0-6 0v6H6V8h-.5z"/>',
     ens: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'
   };
   function recordLink(key, v) {
@@ -898,9 +916,15 @@
     var avatar = name && r.status !== "available"
       ? '<img class="ens-avatar__img" src="' + esc(AVATAR_BASE + encodeURIComponent(name)) + '" alt="" width="88" height="88" referrerpolicy="no-referrer" decoding="async">'
       : "";
-    var html = '<aside class="ens-profile" aria-label="' + esc(t("个人资料", "Profile")) + '">' +
+    var banner = bannerUrl(r);
+    var html = '<aside class="ens-profile' + (banner ? " ens-profile--banner" : "") + '" aria-label="' + esc(t("个人资料", "Profile")) + '">' +
+      (banner ? '<div class="ens-banner"><img class="ens-banner__img" src="' + esc(banner) + '" alt="" referrerpolicy="no-referrer" decoding="async"></div>' : "") +
       '<div class="ens-avatar" aria-hidden="true">' + avatar + '<span class="ens-avatar__fallback">' + esc(initial) + "</span></div>" +
       '<div class="ens-profile__title"><span class="ens-head__name">' + esc(display) + "</span>" + statusBadge(r.status) + "</div>";
+    var dispName = r.texts.name ? String(r.texts.name).trim() : "";
+    if (dispName && name && dispName.toLowerCase() !== name) {
+      html += '<p class="ens-profile__display">' + esc(dispName) + "</p>";
+    }
     if (r.kind === "address" && r.primaryName) {
       html += '<p class="ens-profile__queried">' + esc(t("通过地址查询到的主域名", "Primary name of the queried address")) + "</p>";
     }
@@ -932,7 +956,9 @@
     });
     if (name) html += socialItem(ENS_APP + encodeURIComponent(name), "ENS App", "ens", name, name);
     else if (r.address) html += socialItem(ENS_APP + encodeURIComponent(r.address), "ENS App", "ens", r.address, r.address);
-    html += "</div></aside>";
+    html += "</div>";
+    html += renderEfp();
+    html += "</aside>";
     return html;
   }
 
@@ -952,12 +978,28 @@
     return '<section class="ens-card ens-section" data-ens-section="' + id + '"><h3 class="ens-section__title">' + esc(t(zh, en)) + "</h3>";
   }
 
+  function addrLink(a) {
+    return '<a class="ens-link ens-addr" href="https://etherscan.io/address/' + esc(a) + '" target="_blank" rel="noopener noreferrer" title="' + esc(a) + '">' + esc(shortAddr(a)) + "</a>";
+  }
+  function addrValue(a) {
+    return copyButton(a, shortAddr(a), t("复制地址", "Copy address")) + ' <a class="ens-ext" href="https://etherscan.io/address/' + esc(a) + '" target="_blank" rel="noopener noreferrer" aria-label="Etherscan" title="Etherscan">↗</a>';
+  }
+  function accountRows(r) {
+    var rows = "";
+    if (r.balance != null) rows += row("ETH 余额", "ETH balance", esc(fmtEth(r.balance)), { mono: true });
+    else if (r.address) rows += row("ETH 余额", "ETH balance", empty("暂不可用", "Unavailable"));
+    if (r.nonce != null) rows += row("交易数 (nonce)", "Transactions (nonce)", esc(String(r.nonce)), { mono: true });
+    else if (r.address) rows += row("交易数 (nonce)", "Transactions (nonce)", empty("暂不可用", "Unavailable"));
+    return rows;
+  }
+  function pendingText() { return '<span class="ens-sub">' + esc(t("读取中…", "Loading…")) + "</span>"; }
+
   function renderDomain(r) {
-    var html = sectionStart("domain", "域名状态与解析", "Domain & Resolution");
+    var html = sectionStart("domain", "域名与链上概览", "Domain & On-chain Overview");
     var rows = "";
     if (r.kind === "address" && !r.name) {
-      rows += row("地址", "Address", copyButton(r.address, r.address, t("复制地址", "Copy address")), { mono: true });
-      rows += row("ETH 余额", "ETH balance", r.balance == null ? empty("暂不可用", "Unavailable") : esc(fmtEth(r.balance)), { mono: true });
+      rows += row("地址", "Address", addrValue(r.address), { mono: true });
+      rows += accountRows(r);
       if (r.primaryMismatch) rows += row("反向名称", "Reverse name", esc(r.primaryMismatch) + ' <span class="ens-flag ens-flag--warn">' + esc(t("正向解析不一致", "Forward resolution mismatch")) + "</span>");
       return html + '<dl class="ens-list">' + rows + "</dl>" +
         '<p class="ens-note">' + esc(t("该地址没有通过验证的 ENS 主域名。", "This address has no verified ENS primary name.")) + "</p></section>";
@@ -972,15 +1014,23 @@
       html += '<div class="ens-register"><a class="btn btn--primary" href="' + esc(ENS_APP + encodeURIComponent(r.name)) + '" target="_blank" rel="noopener noreferrer">' + esc(t("前往 ENS App 注册 ↗", "Register in ENS App ↗")) + "</a></div>";
       return html + '<p class="ens-note">' + esc(t("该 .eth 名称当前可以注册。价格会随市场和名称长度变化，以 ENS App 为准。", "This .eth name is currently available to register. Prices vary with the market and name length; the ENS App is authoritative.")) + "</p></section>";
     }
-    if (r.expiry) {
-      var exp = esc(fmtDate(r.expiry)) + ' <span class="ens-sub">(UTC+8)</span>';
-      if (r.status === "grace" && r.graceEnd) exp += '<br><span class="ens-sub">' + esc(t("宽限期至 ", "Grace period ends ") + fmtDate(r.graceEnd)) + "</span>";
-      rows += row("到期时间", "Expiry", exp + (r.protocol ? ' <span class="ens-proto">' + esc(r.protocol) + "</span>" : ""), { mono: true });
-    }
+    var x = state.extra;
+    var gs = x && x.goldsky;
+    rows += row("名称", "Name", esc(r.name), { mono: true });
+    rows += row("状态", "Status", statusBadge(r.status));
+    if (r.protocol) rows += row("协议版本", "Protocol version", '<span class="ens-proto">' + esc(r.protocol) + "</span>" +
+      (gs && gs.migratedAt && r.protocol === "ENSv2" ? ' <span class="ens-sub">' + esc(t("迁移于 ", "migrated ") + fmtDate(gs.migratedAt)) + "</span>" : ""));
+    if (r.address) rows += row("ETH 地址", "ETH address", addrValue(r.address), { mono: true });
     if (r.address) {
-      rows += row("ETH 地址", "ETH address", copyButton(r.address, r.address, t("复制地址", "Copy address")), { mono: true });
+      var rev;
+      if (r.kind === "address" && r.primaryName) rev = esc(r.primaryName) + ' <span class="ens-flag ens-flag--ok">' + esc(t("✓ 一致", "✓ verified")) + "</span>";
+      else if (r.reverse === undefined) rev = '<span class="ens-sub">' + esc(t("反向解析暂不可用", "Reverse lookup unavailable")) + "</span>";
+      else if (r.reverseMatch) rev = esc(r.reverse) + ' <span class="ens-flag ens-flag--ok">' + esc(t("✓ 一致", "✓ verified")) + "</span>";
+      else if (r.reverse) rev = esc(r.reverse) + ' <span class="ens-flag ens-flag--warn">' + esc(t("不一致", "mismatch")) + "</span>";
+      else rev = '<span class="ens-sub">' + esc(t("未设置", "Not set")) + "</span>";
+      rows += row("反向解析", "Primary name", rev, { mono: true });
     }
-    if (r.balance != null) rows += row("ETH 余额", "ETH balance", esc(fmtEth(r.balance)), { mono: true });
+    rows += accountRows(r);
     if (r.contenthash) {
       var ch = r.contenthash;
       var link = contentLink(ch.uri);
@@ -988,50 +1038,75 @@
         ? (link ? extLink(link, ch.uri) : esc(ch.uri))
         : '<span class="ens-sub">' + esc(ch.raw) + "</span>", { mono: true });
     }
-    if (r.protocol && !r.expiry) rows += row("协议版本", "Protocol version", '<span class="ens-proto">' + esc(r.protocol) + "</span>");
-    if (rows) html += '<dl class="ens-list">' + rows + "</dl>";
+    if (r.owner) rows += row("Owner", "Owner", addrValue(r.owner), { mono: true });
+    if (r.manager) rows += row("Manager", "Manager", addrValue(r.manager), { mono: true });
+    if (r.resolver) rows += row("Resolver", "Resolver", addrValue(r.resolver), { mono: true });
+    var gsPending = x && !x.goldskyDone && r.name && r.status !== "unregistered";
+    if (gs && gs.registeredAt) rows += row("注册时间", "Registered", esc(fmtDateTime(gs.registeredAt)) + ' <span class="ens-sub">(UTC+8)</span>', { mono: true });
+    else if (gs && gs.createdAt) rows += row("创建时间", "Created", esc(fmtDateTime(gs.createdAt)) + ' <span class="ens-sub">(UTC+8)</span>', { mono: true });
+    else if (gsPending) rows += row("注册时间", "Registered", pendingText());
+    if (r.is2LD && r.expiry) {
+      rows += row("到期时间", "Expiry", esc(fmtDateTime(r.expiry)) + ' <span class="ens-sub">(UTC+8)</span>', { mono: true });
+      if (r.graceEnd) rows += row("宽限期至", "Grace period ends", esc(fmtDateTime(r.graceEnd)) + ' <span class="ens-sub">(UTC+8)</span>', { mono: true });
+    } else if (!r.is2LD && r.status !== "unregistered") {
+      rows += row("到期时间", "Expiry", '<span class="ens-sub">' + esc(t("该名称没有独立的注册到期时间", "This name has no separate registration expiry")) + "</span>");
+    }
+    if (r.name) rows += row("Namehash", "Namehash", '<span class="ens-sub">0x' + esc(hex(namehash(r.name))) + "</span>", { mono: true });
+    html += '<dl class="ens-list">' + rows + "</dl>";
     if (r.status === "registered" && !r.is2LD && !r.address) {
       html += '<p class="ens-note">' + esc(t("该名称已注册，但没有设置 ETH 地址。", "This name is registered but has no ETH address set.")) + "</p>";
     }
     if (r.status === "unregistered") {
       html += '<p class="ens-note">' + esc(t("链上没有找到该名称的注册记录。", "No registration record was found on-chain for this name.")) + "</p>";
     }
-    if (r.name) {
-      var summary = t("域名详情", "Domain details") + '<span class="ens-details__keys">Owner · Manager · Resolver' + (r.protocol ? " · " + esc(r.protocol) : "") + "</span>";
-      html += '<details class="ens-details"><summary>' + summary + '</summary><dl class="ens-card ens-card--flat">';
-      html += row("名称", "Name", esc(r.name), { mono: true });
-      if (r.owner) html += row("Owner", "Owner", copyButton(r.owner, r.owner, t("复制地址", "Copy address")), { mono: true });
-      if (r.manager) html += row("Manager", "Manager", copyButton(r.manager, r.manager, t("复制地址", "Copy address")), { mono: true });
-      if (r.resolver) html += row("Resolver", "Resolver", copyButton(r.resolver, r.resolver, t("复制地址", "Copy address")), { mono: true });
-      if (r.protocol) html += row("协议版本", "Protocol version", '<span class="ens-proto">' + esc(r.protocol) + "</span>");
-      if (r.is2LD && r.expiry) html += row("到期时间", "Expiry", esc(fmtDateTime(r.expiry)) + ' <span class="ens-sub">(UTC+8)</span>', { mono: true });
-      else if (!r.is2LD && r.status !== "unregistered") html += row("到期时间", "Expiry", '<span class="ens-sub">' + esc(t("该名称没有独立的注册到期时间", "This name has no separate registration expiry")) + "</span>");
-      html += row("Namehash", "Namehash", '<span class="ens-sub">0x' + esc(hex(namehash(r.name))) + "</span>", { mono: true });
-      html += "</dl></details>";
-    }
     return html + "</section>";
   }
 
+  var TEXT_LABELS = {};
+  TEXT_KEYS.forEach(function (k) { TEXT_LABELS[k[0]] = [k[1], k[2]]; });
+  TEXT_LABELS.pgp = ["PGP 指纹", "PGP fingerprint"];
+  TEXT_LABELS.status = ["状态签名", "Status"];
+  TEXT_LABELS.snapshot = ["Snapshot", "Snapshot"];
+  TEXT_LABELS["xyz.farcaster"] = ["Farcaster", "Farcaster"];
+  TEXT_LABELS["com.github"] = ["GitHub", "GitHub"];
+  TEXT_LABELS.header = ["头图记录", "Header record"];
+  TEXT_LABELS.avatar = ["头像记录", "Avatar record"];
+
+  function textValueHtml(key, v) {
+    var link = null;
+    if (key === "email") link = safeMailto(v);
+    else if (key === "url" || key === "avatar" || key === "header") link = safeHttp(v) || contentLink(String(v).trim());
+    else link = socialLink(key, v) || safeHttpValueOnly(v) || contentLink(String(v).trim());
+    if (link) return extLink(link, v);
+    return '<span class="ens-bio">' + esc(v) + "</span>";
+  }
+  function orderedTextKeys(r) {
+    var known = TEXT_KEYS.map(function (k) { return k[0]; });
+    var out = [];
+    known.forEach(function (k) { if (r.texts[k]) out.push(k); });
+    Object.keys(r.texts).sort().forEach(function (k) { if (known.indexOf(k) < 0 && r.texts[k]) out.push(k); });
+    return out;
+  }
   function renderRecords(r) {
+    if (r.status === "available") return "";
     var texts = "";
-    TEXT_KEYS.forEach(function (k) {
-      var key = k[0];
-      if (key === "description" || SIDEBAR_KEYS.indexOf(key) >= 0) return;
+    orderedTextKeys(r).forEach(function (key) {
       var v = r.texts[key];
-      if (!v) return;
-      var linkable = key === "avatar" || key === "header" || ["com.linkedin", "com.instagram", "com.youtube"].indexOf(key) >= 0;
-      var link = linkable ? recordLink(key, v) : safeHttpValueOnly(v);
-      texts += row(k[1], k[2], link ? extLink(link, v) : '<span class="ens-bio">' + esc(v) + "</span>");
+      var lab = TEXT_LABELS[key] || [key, key];
+      texts += row(lab[0], lab[1], textValueHtml(key, v));
     });
     var coins = "";
     r.coins.forEach(function (c) {
       if (c.coin[0] === 60 || !c.display) return;
       coins += row(c.coin[1], c.coin[1], copyButton(c.display, c.display, t("复制地址", "Copy address")), { mono: true });
     });
-    if (!texts && !coins) return "";
+    var x = state.extra;
+    var pending = x && !x.goldskyDone && r.name && r.status !== "unregistered";
+    if (!texts && !coins && !pending) return "";
     var html = sectionStart("records", "文本记录与多链地址", "Records & Addresses");
-    if (texts) html += '<div class="ens-subhead">' + esc(t("文本记录", "Text records")) + '</div><dl class="ens-list">' + texts + "</dl>";
+    if (texts) html += '<div class="ens-subhead">' + esc(t("文本记录", "Text records")) + ' <span class="ens-count">' + orderedTextKeys(r).length + '</span></div><dl class="ens-list">' + texts + "</dl>";
     if (coins) html += '<div class="ens-subhead">' + esc(t("多链地址", "Multichain addresses")) + '</div><dl class="ens-list">' + coins + "</dl>";
+    if (!texts && !coins && pending) html += '<p class="ens-note">' + pendingText() + "</p>";
     return html + "</section>";
   }
   function safeHttpValueOnly(v) {
@@ -1187,6 +1262,357 @@
     }
   }
 
+  /* ————————— extra profile data (async, non-blocking) — preview 20261230c ————————— */
+  var EFP_API = "https://api.ethfollow.xyz/api/v1/users/";
+  var PARAGRAPH_RSS = "https://api.paragraph.com/blogs/rss/@";
+  var GITHUB_API = "https://api.github.com/users/";
+  var EFP_CHIPS = 6;
+  var POSTS_PAGE = 6;
+
+  var COIN_NAMES = {
+    0: "BTC", 2: "LTC", 3: "DOGE", 5: "DASH", 20: "DGB", 60: "ETH", 61: "ETC", 74: "DOGE", 118: "ATOM", 133: "ZEC",
+    144: "XRP", 145: "BCH", 195: "TRX", 235: "XMR", 283: "ALGO", 354: "DOT", 397: "NEAR", 501: "SOL", 5757: "STACKS",
+    714: "BNB", 966: "MATIC", 1815: "ADA", 3030: "HBAR", 43114: "AVAX"
+  };
+  function coinInfo(ct) {
+    for (var i = 0; i < COINS.length; i++) if (COINS[i][0] === ct) return COINS[i];
+    if (ct === 2147483648) return [ct, "EVM (default)", "eth"];
+    if (ct > 2147483648) {
+      var chain = ct - 2147483648;
+      var names = { 10: "OP", 56: "BSC", 137: "MATIC", 8453: "BASE", 42161: "ARB", 43114: "AVAX" };
+      return [ct, names[chain] || ("EVM " + chain), "eth"];
+    }
+    return [ct, COIN_NAMES[ct] || ("Coin " + ct), "other"];
+  }
+  function bytesFromHex(h) {
+    var s = String(h || "").replace(/^0x/, "");
+    if (!/^[0-9a-fA-F]*$/.test(s) || s.length % 2) return null;
+    return unhex(s);
+  }
+
+  function newExtra() {
+    return {
+      goldsky: null, goldskyDone: false,
+      efp: null, efpDone: false,
+      posts: null, postsDone: false, postsShown: POSTS_PAGE,
+      github: null, githubDone: false,
+      done: false
+    };
+  }
+
+  function profileName(r) {
+    if (!r || !r.name) return null;
+    if (r.status === "available" || r.status === "unregistered") return null;
+    return r.name;
+  }
+  function paragraphLabel(r) {
+    var n = profileName(r);
+    if (!n) return null;
+    var l = n.split(".");
+    if (l.length !== 2 || l[1] !== "eth") return null;
+    return /^[a-z0-9-]{1,63}$/.test(l[0]) ? l[0] : null;
+  }
+  function githubUser(v) {
+    var s = String(v || "").trim();
+    if (!s) return null;
+    var m = s.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9-]{1,39})\/?$/i);
+    if (m) return m[1];
+    s = s.replace(/^@/, "");
+    return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(s) ? s : null;
+  }
+
+  function bannerUrl(r) {
+    var h = r && r.texts && r.texts.header ? String(r.texts.header).trim() : "";
+    if (!h || !profileName(r)) return null;
+    var u = null;
+    if (/^https:\/\//i.test(h)) u = safeHttp(h);
+    else if (/^ipfs:\/\//i.test(h) || /^ipns:\/\//i.test(h) || /^ar:\/\//i.test(h)) u = contentLink(h);
+    if (!u || bannerFailed[u]) return null;
+    return u;
+  }
+  var bannerFailed = {};
+
+  async function fetchJson(url, ms) {
+    var res = await fetchTimeout(url, { headers: { Accept: "application/json" } }, ms || 12000);
+    if (res.status === 404) return { status: 404, json: null };
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return { status: res.status, json: await res.json() };
+  }
+
+  /* Goldsky: registration metadata + the complete list of text / coin records */
+  async function loadGoldskyProfile(r) {
+    var x = state.extra;
+    var name = profileName(r);
+    if (!name) { x.goldskyDone = true; return; }
+    try {
+      var pair = await Promise.all([
+        fetchJson(GOLDSKY + "/v2/names/" + encodeURIComponent(name)).catch(function () { return null; }),
+        fetchJson(GOLDSKY + "/v2/names/" + encodeURIComponent(name) + "/records").catch(function () { return null; })
+      ]);
+      var info = pair[0] && pair[0].json && pair[0].json.data ? pair[0].json.data : null;
+      var recs = pair[1] && pair[1].json && pair[1].json.data && pair[1].json.data.records ? pair[1].json.data.records : null;
+      if (info) {
+        x.goldsky = {
+          registeredAt: Number(info.registered_at || 0) || null,
+          createdAt: Number(info.created_at || 0) || null,
+          migratedAt: Number(info.migrated_at || 0) || null,
+          authority: info.authority || null
+        };
+      }
+      var texts = {}, coins = {};
+      if (info && info.records) {
+        var it = info.records.texts || {};
+        Object.keys(it).forEach(function (k) { if (it[k]) texts[k] = String(it[k]); });
+        var ia = info.records.addresses || {};
+        Object.keys(ia).forEach(function (k) { if (ia[k]) coins[k] = String(ia[k]); });
+      }
+      if (recs) {
+        Object.keys(recs).forEach(function (k) {
+          var v = recs[k] && recs[k].status === "ok" ? recs[k].value : null;
+          if (!v) return;
+          if (k.indexOf("text:") === 0) texts[k.slice(5)] = String(v);
+          else if (k.indexOf("addr:") === 0) coins[k.slice(5)] = String(v);
+        });
+      }
+      // Text keys: verify Goldsky-only keys on-chain; add any non-empty record we do not have yet.
+      var missing = Object.keys(texts).filter(function (k) { return !r.texts[k]; });
+      var checked = await Promise.all(missing.map(function (k) {
+        return getText(name, k).then(function (tv) { return { k: k, v: tv && tv.value ? tv.value : "", ok: true }; },
+          function () { return { k: k, v: "", ok: false }; });
+      }));
+      checked.forEach(function (c) {
+        if (c.v) r.texts[c.k] = c.v;
+        else if (!c.ok && texts[c.k]) r.texts[c.k] = texts[c.k];
+      });
+      // Coin addresses: same merge for coin types not already shown.
+      var have = {};
+      r.coins.forEach(function (c) { have[c.coin[0]] = true; });
+      var missCoins = Object.keys(coins).map(Number).filter(function (ct) { return isFinite(ct) && !have[ct] && ct !== 60; });
+      var checkedCoins = await Promise.all(missCoins.map(function (ct) {
+        return getCoin(name, ct).then(function (b) { return { ct: ct, b: b, ok: true }; }, function () { return { ct: ct, b: null, ok: false }; });
+      }));
+      for (var i = 0; i < checkedCoins.length; i++) {
+        var cc = checkedCoins[i];
+        var bytes = cc.b && cc.b.length ? cc.b : (!cc.ok ? bytesFromHex(coins[String(cc.ct)]) : null);
+        if (!bytes || !bytes.length) continue;
+        var ci = coinInfo(cc.ct);
+        r.coins.push({ coin: ci, value: "0x" + hex(bytes), display: await formatCoin(ci, bytes) });
+      }
+      if (!r.coins.some(function (c) { return c.coin[0] === 60; }) && coins["60"] && /^0x[0-9a-fA-F]{40}$/.test(coins["60"]) && !r.address) {
+        // ETH address only known from the index (chain read failed): show it in the address list only
+      }
+    } catch (e) { /* index unavailable: on-chain data stays */ }
+    x.goldskyDone = true;
+  }
+
+  /* EFP */
+  async function efpNames(list) {
+    return Promise.all(list.map(function (item) {
+      var a = String(item.address || item.data || "").toLowerCase();
+      if (!/^0x[0-9a-f]{40}$/.test(a)) return Promise.resolve(null);
+      return fetchJson(EFP_API + a + "/details", 10000).then(function (d) {
+        var nm = d.json && d.json.ens && d.json.ens.name ? String(d.json.ens.name) : null;
+        return { address: a, name: nm };
+      }, function () {
+        return reverseName(a).then(function (nm) { return { address: a, name: nm || null }; }, function () { return { address: a, name: null }; });
+      });
+    })).then(function (arr) { return arr.filter(Boolean); });
+  }
+  async function loadEfp(r) {
+    var x = state.extra;
+    // EFP indexes addresses and registered second-level .eth names; other names answer 400.
+    var subject = r.address || (profileName(r) && r.is2LD ? r.name : null);
+    if (!subject) { x.efpDone = true; return; }
+    try {
+      var base = EFP_API + encodeURIComponent(subject);
+      var st = await fetchJson(base + "/stats", 10000);
+      if (st.status === 404 || !st.json || typeof st.json.followers_count !== "number") { x.efpDone = true; return; }
+      var efp = { following: st.json.following_count || 0, followers: st.json.followers_count || 0, followingList: [], followersList: [] };
+      x.efp = efp;
+      var lists = await Promise.all([
+        efp.following ? fetchJson(base + "/following?limit=" + EFP_CHIPS + "&sort=followers", 10000).catch(function () { return null; }) : null,
+        efp.followers ? fetchJson(base + "/followers?limit=" + EFP_CHIPS + "&sort=followers", 10000).catch(function () { return null; }) : null
+      ]);
+      var f1 = lists[0] && lists[0].json && Array.isArray(lists[0].json.following) ? lists[0].json.following.slice(0, EFP_CHIPS) : [];
+      var f2 = lists[1] && lists[1].json && Array.isArray(lists[1].json.followers) ? lists[1].json.followers.slice(0, EFP_CHIPS) : [];
+      var named = await Promise.all([efpNames(f1), efpNames(f2)]);
+      efp.followingList = named[0];
+      efp.followersList = named[1];
+    } catch (e) { /* EFP unavailable: hide */ }
+    x.efpDone = true;
+  }
+  function efpChip(item) {
+    var label = item.name || shortAddr(item.address);
+    return '<li><button type="button" class="ens-chip ens-chip--efp" data-lookup="' + esc(item.name || item.address) + '" title="' + esc(item.name || item.address) + '">' + esc(label) + "</button></li>";
+  }
+  function renderEfp() {
+    var x = state.extra;
+    if (!x || !x.efp) return "";
+    var e = x.efp;
+    var html = '<div class="ens-efp" data-ens-efp="1">';
+    html += '<div class="ens-efp__stats">' +
+      '<span class="ens-efp__stat"><strong>' + esc(e.following.toLocaleString("en-US")) + "</strong> " + esc(t("关注", "Following")) + "</span>" +
+      '<span class="ens-efp__stat"><strong>' + esc(e.followers.toLocaleString("en-US")) + "</strong> " + esc(t("关注者", "Followers")) + "</span></div>";
+    if (e.followingList.length) {
+      html += '<div class="ens-efp__group"><span class="ens-efp__label">' + esc(t("关注", "Following")) + '</span><ul class="ens-chips">' + e.followingList.map(efpChip).join("") + "</ul></div>";
+    } else if (!e.following) {
+      html += '<p class="ens-efp__none">' + esc(t("暂未关注任何人", "No following yet")) + "</p>";
+    }
+    if (e.followersList.length) {
+      html += '<div class="ens-efp__group"><span class="ens-efp__label">' + esc(t("关注者", "Followers")) + '</span><ul class="ens-chips">' + e.followersList.map(efpChip).join("") + "</ul></div>";
+    }
+    html += '<p class="ens-efp__src">' + esc(t("来自 Ethereum Follow Protocol", "From Ethereum Follow Protocol")) + "</p></div>";
+    return html;
+  }
+
+  /* Paragraph posts */
+  function xmlText(node) { return node ? String(node.textContent || "").trim() : ""; }
+  function stripHtml(html) {
+    var doc = new DOMParser().parseFromString("<div>" + String(html || "") + "</div>", "text/html");
+    return String(doc.body.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  async function loadParagraph(r) {
+    var x = state.extra;
+    var label = paragraphLabel(r);
+    if (!label) { x.postsDone = true; return; }
+    try {
+      var res = await fetchTimeout(PARAGRAPH_RSS + encodeURIComponent(label), {}, 12000);
+      if (res.ok) {
+        var xml = await res.text();
+        var doc = new DOMParser().parseFromString(xml, "text/xml");
+        if (!doc.querySelector("parsererror")) {
+          var channelTitle = xmlText(doc.querySelector("channel > title"));
+          var posts = Array.prototype.slice.call(doc.querySelectorAll("channel > item")).map(function (it) {
+            var link = xmlText(it.querySelector("link"));
+            var desc = xmlText(it.querySelector("description"));
+            var excerpt = stripHtml(desc);
+            if (!excerpt) excerpt = stripHtml(xmlText(it.getElementsByTagName("content:encoded")[0]));
+            var enc = it.querySelector("enclosure");
+            var img = enc ? enc.getAttribute("url") : "";
+            var ts = Date.parse(xmlText(it.querySelector("pubDate")));
+            return {
+              title: xmlText(it.querySelector("title")),
+              link: safeHttp(link),
+              excerpt: excerpt.length > 180 ? excerpt.slice(0, 180) + "…" : excerpt,
+              image: img && /^https:\/\//i.test(img) ? img : null,
+              ts: isNaN(ts) ? null : Math.floor(ts / 1000)
+            };
+          }).filter(function (p) { return p.title && p.link && /^https:\/\/([a-z0-9-]+\.)*paragraph\.(com|xyz)\//i.test(p.link); });
+          if (posts.length) x.posts = { blog: channelTitle || label, label: label, items: posts };
+        }
+      }
+    } catch (e) { /* no blog / unavailable: hide */ }
+    x.postsDone = true;
+  }
+  function renderPosts() {
+    var x = state.extra;
+    if (!x || !x.posts) return "";
+    var items = x.posts.items;
+    var shown = items.slice(0, x.postsShown);
+    var html = sectionStart("posts", "Paragraph 文章", "Paragraph Posts");
+    html += '<p class="ens-posts__blog"><a class="ens-link" href="https://paragraph.com/@' + esc(encodeURIComponent(x.posts.label)) + '" target="_blank" rel="noopener noreferrer">' +
+      esc(x.posts.blog) + " · Paragraph</a> <span class=\"ens-count\">" + items.length + "</span></p>";
+    html += '<ul class="ens-posts">' + shown.map(function (p) {
+      return '<li class="ens-post"><a class="ens-post__link" href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer">' +
+        (p.image ? '<span class="ens-post__thumb"><img src="' + esc(p.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer" decoding="async"></span>' : "") +
+        '<span class="ens-post__body"><span class="ens-post__title">' + esc(p.title) + "</span>" +
+        (p.excerpt ? '<span class="ens-post__excerpt">' + esc(p.excerpt) + "</span>" : "") +
+        (p.ts ? '<span class="ens-post__date">' + esc(fmtDate(p.ts)) + "</span>" : "") +
+        "</span></a></li>";
+    }).join("") + "</ul>";
+    if (items.length > shown.length) html += '<button type="button" class="ens-more" data-posts-more="1">' + esc(t("显示更多", "Show more")) + "</button>";
+    return html + "</section>";
+  }
+
+  /* GitHub */
+  async function loadGithub(r) {
+    var x = state.extra;
+    var user = profileName(r) ? githubUser(r.texts["com.github"]) : null;
+    if (!user && profileName(r) && !x.goldskyDone) return; // github record may arrive from Goldsky merge
+    if (!user) { x.githubDone = true; return; }
+    try {
+      var u = await fetchJson(GITHUB_API + encodeURIComponent(user), 10000);
+      if (u.json && u.json.login) {
+        var repos = await fetchJson(GITHUB_API + encodeURIComponent(user) + "/repos?sort=pushed&per_page=6", 10000).catch(function () { return null; });
+        x.github = {
+          login: String(u.json.login),
+          url: safeHttp(u.json.html_url) || ("https://github.com/" + encodeURIComponent(user)),
+          followers: typeof u.json.followers === "number" ? u.json.followers : null,
+          repos: repos && Array.isArray(repos.json) ? repos.json.filter(function (rp) { return !!rp; }).slice(0, 4).map(function (rp) {
+            return { name: String(rp.name || ""), url: safeHttp(rp.html_url), language: rp.language ? String(rp.language) : "", stars: Number(rp.stargazers_count || 0) };
+          }).filter(function (rp) { return rp.name && rp.url; }) : []
+        };
+      }
+    } catch (e) { /* rate limited or unavailable: hide */ }
+    x.githubDone = true;
+  }
+  function renderGithub() {
+    var x = state.extra;
+    if (!x || !x.github) return "";
+    var g = x.github;
+    var html = sectionStart("github", "GitHub", "GitHub");
+    html += '<p class="ens-gh__head"><a class="ens-link" href="' + esc(g.url) + '" target="_blank" rel="noopener noreferrer">@' + esc(g.login) + "</a>" +
+      (g.followers != null ? ' <span class="ens-sub">' + esc(g.followers.toLocaleString("en-US") + " " + t("位关注者", "followers")) + "</span>" : "") + "</p>";
+    if (g.repos.length) {
+      html += '<ul class="ens-repos">' + g.repos.map(function (rp) {
+        return '<li class="ens-repo"><a class="ens-repo__link" href="' + esc(rp.url) + '" target="_blank" rel="noopener noreferrer">' +
+          '<span class="ens-repo__name">' + esc(rp.name) + "</span>" +
+          '<span class="ens-repo__meta">' + (rp.language ? "<span>" + esc(rp.language) + "</span>" : "") + "<span>★ " + esc(String(rp.stars)) + "</span></span></a></li>";
+      }).join("") + "</ul>";
+    }
+    return html + "</section>";
+  }
+
+  function renderExtraPanel(id, html) {
+    var p = $(id);
+    if (!p) return;
+    p.innerHTML = html;
+    p.hidden = !html;
+  }
+  function renderExtras() {
+    renderExtraPanel("ens-profile-posts", renderPosts());
+    renderExtraPanel("ens-profile-github", renderGithub());
+    bindImages();
+  }
+  function rerenderProfile() {
+    if (!state.result) return;
+    renderResult();
+  }
+
+  async function loadExtras() {
+    var r = state.result;
+    if (!r) return;
+    var x = newExtra();
+    state.extra = x;
+    var seq = state.seq;
+    function live() { return seq === state.seq && state.extra === x && state.result === r; }
+    var goldskyJob = loadGoldskyProfile(r).then(function () {
+      if (!live()) return;
+      rerenderProfile();
+      return loadGithub(r).then(function () { if (live()) renderExtras(); });
+    });
+    loadEfp(r).then(function () { if (live()) rerenderProfile(); });
+    loadParagraph(r).then(function () { if (live()) renderExtras(); });
+    await goldskyJob;
+    if (live()) x.done = true;
+  }
+
+  function bindImages() {
+    var root = els.result;
+    if (!root) return;
+    var banner = root.querySelector(".ens-banner__img");
+    if (banner) {
+      var hide = function () { bannerFailed[banner.getAttribute("src")] = true; var w = banner.parentNode; if (w) w.hidden = true; var a = w && w.parentNode; if (a) a.classList.remove("ens-profile--banner"); };
+      banner.addEventListener("error", hide);
+      if (banner.complete && banner.naturalWidth === 0) hide();
+    }
+    Array.prototype.forEach.call(root.querySelectorAll(".ens-post__thumb img"), function (img) {
+      var hideThumb = function () { if (img.parentNode) img.parentNode.hidden = true; };
+      img.addEventListener("error", hideThumb);
+      if (img.complete && img.naturalWidth === 0) hideThumb();
+    });
+  }
+
   /* identity scan tab */
   function scanSubject() {
     var r = state.result;
@@ -1233,10 +1659,14 @@
     if (scanPanel && scanPanel.classList.contains("ens-panel--standalone")) scanPanel.remove();
     root.hidden = false;
     var related = renderRelated(r);
+    var posts = renderPosts();
+    var gh = renderGithub();
     root.innerHTML = renderTabs() +
       '<div class="ens-panel" role="tabpanel" id="ens-panel-profile" aria-labelledby="ens-tab-profile">' +
         '<div class="ens-profile-layout">' + renderSidebar(r) +
           '<div class="ens-stream">' + renderDomain(r) + renderRecords(r) +
+            '<div class="ens-extra" id="ens-profile-posts"' + (posts ? "" : " hidden") + ">" + posts + "</div>" +
+            '<div class="ens-extra" id="ens-profile-github"' + (gh ? "" : " hidden") + ">" + gh + "</div>" +
             '<section class="ens-card ens-section" id="ens-profile-related" data-ens-section="related"' + (related ? "" : " hidden") + ">" + related + "</section>" +
           "</div>" +
         "</div>" +
@@ -1247,6 +1677,7 @@
     renderScanIntro();
     showTab(state.tab, true);
     bindAvatar();
+    bindImages();
   }
   var avatarState = {};
   function bindAvatar() {
@@ -1337,9 +1768,11 @@
       state.result = r;
       state.tab = opts.tab === "scan" ? "scan" : "profile";
       state.related = newRelated();
+      state.extra = newExtra();
       setLookupStatus("");
       renderResult();
       loadRelated();
+      loadExtras();
     } catch (e) {
       if (seq !== state.seq) return;
       setLookupStatus("");
@@ -1357,9 +1790,7 @@
     if (label && !state.loading) label.textContent = t("查询", "Look up");
     if (state.completedNote) setNote(t("已自动补全为 " + state.completedNote, "Auto-completed as " + state.completedNote));
     if (state.result) {
-      var openDetails = !!(els.result && els.result.querySelector(".ens-details[open]"));
       renderResult();
-      if (openDetails) { var d = els.result.querySelector(".ens-details"); if (d) d.open = true; }
     } else if ($("ens-panel-scan")) {
       renderScanIntro();
     }
@@ -1389,6 +1820,11 @@
       runLookup(nm, { fillInput: true });
       var sec = $("scanner");
       if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    var pm = target.closest("[data-posts-more]");
+    if (pm) {
+      if (state.extra) { state.extra.postsShown += POSTS_PAGE; renderExtras(); }
       return;
     }
     var more = target.closest("[data-related-more]");
