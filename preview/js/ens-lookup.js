@@ -1221,7 +1221,6 @@
         current.removeAttribute("aria-labelledby");
         current.setAttribute("aria-label", t("身份扫描", "Identity Scan"));
         current.hidden = false;
-        current.addEventListener("click", onClick);
         root.parentNode.insertBefore(current, root.nextSibling);
       }
       root.hidden = true;
@@ -1473,8 +1472,6 @@
       });
     }
     // Standalone scan tab (before any lookup): allow deep scan straight away.
-    var standalone = $("ens-panel-scan");
-    if (standalone) standalone.addEventListener("click", onClick);
     renderScanIntro();
     var lastLang = lang();
     new MutationObserver(function () {

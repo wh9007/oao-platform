@@ -1589,7 +1589,7 @@
     if (ensLookupPromise) return ensLookupPromise;
     ensLookupPromise = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "./js/ens-lookup.js?v=20261230b";
+      s.src = "./js/ens-lookup.js?v=20261230b&rev=2";
       s.defer = true;
       s.onload = function () { resolve(window.OAOEnsLookup); };
       s.onerror = function () { ensLookupPromise = null; reject(new Error("lookup module failed")); };
