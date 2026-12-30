@@ -94,7 +94,7 @@
   root.oaoKeccak256 = keccak256;
 })(typeof window !== "undefined" ? window : globalThis);
 
-/* —— OAO ENS Lookup (preview 20261230c) ——
+/* —— OAO ENS Lookup (preview 20261230d) ——
    Public on-chain ENS lookup for the unified 「ENS 查询与身份扫描」 module.
    Reads Ethereum mainnet through public RPC endpoints (Universal Resolver, ENSv2 registry/registrar,
    ENSv1 registry/registrar). Related names / subnames / history come from the Goldsky ENS index and
@@ -102,7 +102,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "20261230c";
+  var VERSION = "20261230d";
   var RPCS = [
     "https://ethereum-rpc.publicnode.com",
     "https://eth.drpc.org",
@@ -683,6 +683,7 @@
   var state = {
     seq: 0,
     result: null,
+    subject: null,
     tab: "profile",
     related: null,
     scan: { subject: null, status: "idle" },
@@ -692,7 +693,7 @@
   function labelsOf(name) { return name.split("."); }
   function is2LDEth(name) { var l = labelsOf(name); return l.length === 2 && l[1] === "eth"; }
 
-  async function lookupName(name) {
+  async function lookupName(name, onAddress) {
     var labels = labelsOf(name);
     var twoLD = is2LDEth(name);
     var label = labels[0];
@@ -700,6 +701,7 @@
 
     var jobs = {};
     jobs.addr = getAddr(name);
+    if (onAddress) jobs.addr.then(onAddress, function () {});
     jobs.content = getContenthash(name);
     jobs.v1 = v1Registry(name);
     jobs.find = urFindResolver(name);
@@ -726,6 +728,7 @@
 
     var addrRes = got.addr || { value: null, resolver: null, reverted: true };
     r.address = addrRes.value;
+    r.addressConfirmed = !!got.addr;
     r.resolverFromUR = addrRes.resolver && !isZero(addrRes.resolver) ? addrRes.resolver : null;
     TEXT_KEYS.forEach(function (k) {
       var tv = got["t:" + k[0]];
@@ -962,6 +965,29 @@
     return html;
   }
 
+  function deepState() {
+    if (window.OAO && typeof window.OAO.getDeepScanState === "function") return window.OAO.getDeepScanState();
+    return { subject: null, status: "idle" };
+  }
+  function scanIndicator() {
+    var st = deepState().status;
+    var label = "", icon = "";
+    if (st === "running") {
+      label = t("扫描中", "Scanning");
+      icon = '<span class="ens-tab__spinner" aria-hidden="true"></span>';
+    } else if (st === "done") {
+      label = t("已完成", "Ready");
+      icon = '<span class="ens-tab__check" aria-hidden="true">✓</span>';
+    } else if (st === "error") {
+      label = t("未完成", "Not completed");
+      icon = '<span class="ens-tab__check" aria-hidden="true">!</span>';
+    } else if (st === "noaddress") {
+      label = t("无关联地址", "No linked address");
+      icon = '<span class="ens-tab__check" aria-hidden="true">–</span>';
+    } else return "";
+    return '<span class="ens-tab__status" data-scan-status="' + st + '" title="' + esc(label) + '">' + icon +
+      '<span class="ens-tab__status-text">' + esc(label) + "</span></span>";
+  }
   function renderTabs() {
     var tabs = [
       ["profile", "ENS 主页", "ENS Profile"],
@@ -970,7 +996,7 @@
     return '<div class="ens-tabs" role="tablist" aria-label="' + esc(t("查询结果", "Lookup result")) + '">' +
       tabs.map(function (tb) {
         var on = state.tab === tb[0];
-        return '<button type="button" class="ens-tab" role="tab" id="ens-tab-' + tb[0] + '" data-ens-tab="' + tb[0] + '" aria-selected="' + (on ? "true" : "false") + '" aria-controls="ens-panel-' + tb[0] + '" tabindex="' + (on ? "0" : "-1") + '">' + esc(t(tb[1], tb[2])) + "</button>";
+        return '<button type="button" class="ens-tab" role="tab" id="ens-tab-' + tb[0] + '" data-ens-tab="' + tb[0] + '" aria-selected="' + (on ? "true" : "false") + '" aria-controls="ens-panel-' + tb[0] + '" tabindex="' + (on ? "0" : "-1") + '">' + esc(t(tb[1], tb[2])) + (tb[0] === "scan" ? scanIndicator() : "") + "</button>";
       }).join("") + "</div>";
   }
 
@@ -1262,7 +1288,7 @@
     }
   }
 
-  /* ————————— extra profile data (async, non-blocking) — preview 20261230c ————————— */
+  /* ————————— extra profile data (async, non-blocking) — preview 20261230d ————————— */
   var EFP_API = "https://api.ethfollow.xyz/api/v1/users/";
   var PARAGRAPH_RSS = "https://api.paragraph.com/blogs/rss/@";
   var GITHUB_API = "https://api.github.com/users/";
@@ -1615,8 +1641,9 @@
 
   /* identity scan tab */
   function scanSubject() {
+    if (state.subject) return state.subject;
     var r = state.result;
-    if (r) return r.name || r.address || r.query;
+    if (r) return r.query || r.name || r.address;
     var input = $("scanner-input");
     var parsed = parseInput(input ? input.value : "");
     return parsed.error ? "" : parsed.value;
@@ -1625,21 +1652,46 @@
     var box = $("ens-scan-intro");
     if (!box) return;
     var subj = scanSubject();
-    box.innerHTML =
-      '<div class="ens-scan__intro">' +
-        "<p>" + esc(t("深度扫描会调用 OAO ENS Identity Scanner，分析链上活跃度、代币与合约互动，并给出启发式风险评估。可能需要数秒到一分钟。", "The deep scan calls the OAO ENS Identity Scanner to analyze on-chain activity, token and contract interactions, and a heuristic risk assessment. It may take seconds to a minute.")) + "</p>" +
-        '<div class="ens-scan__actions">' +
-          '<button type="button" class="btn btn--primary" id="ens-deep-scan"' + (subj ? "" : " disabled") + ">" + esc(t("开始深度扫描", "Run deep scan")) + "</button>" +
-          (subj ? '<span class="ens-scan__subject">' + esc(t("扫描对象：", "Subject: ")) + esc(subj) + "</span>" : '<span class="ens-scan__subject">' + esc(t("请先在上方输入 ENS 名称或地址。", "Enter an ENS name or address above first.")) + "</span>") +
+    var st = deepState().status;
+    var started = !!state.subject || st !== "idle";
+    var running = st === "running";
+    var label = started ? t("重新扫描", "Re-scan") : t("开始查询与扫描", "Look up and scan");
+    var desc = started ? "" :
+      "<p>" + esc(t("提交查询后，ENS 主页与身份扫描会同时开始。深度扫描会分析链上活跃度、代币与合约互动，并给出启发式风险评估。", "Submitting a query starts the ENS Profile lookup and the identity scan together. The deep scan analyzes on-chain activity, token and contract interactions, and a heuristic risk assessment.")) + "</p>";
+    var html =
+      '<div class="ens-scan__intro">' + desc +
+        '<div class="ens-scan__actions ens-scan__actions--compact">' +
+          '<span class="ens-scan__subject">' + (subj ? esc(t("扫描对象：", "Subject: ")) + esc(subj) : esc(t("请先在上方输入 ENS 名称或地址。", "Enter an ENS name or address above first."))) + "</span>" +
+          '<button type="button" class="btn btn--ghost ens-scan__rescan" id="ens-deep-scan"' + (subj && !running ? "" : " disabled") + ">" + esc(label) + "</button>" +
         "</div>" +
       "</div>";
+    if (box.getAttribute("data-rendered") !== html) {
+      var focused = document.activeElement && document.activeElement.id === "ens-deep-scan";
+      box.innerHTML = html;
+      box.setAttribute("data-rendered", html);
+      if (focused) {
+        var nb = $("ens-deep-scan");
+        if (nb && !nb.disabled && nb.getClientRects().length) nb.focus({ preventScroll: true });
+      }
+    }
+  }
+  function updateScan() {
+    var tab = $("ens-tab-scan");
+    if (tab) {
+      var html = esc(t("身份扫描", "Identity Scan")) + scanIndicator();
+      if (tab.getAttribute("data-rendered") !== html) {
+        tab.innerHTML = html;
+        tab.setAttribute("data-rendered", html);
+      }
+    }
+    renderScanIntro();
   }
 
   function renderResult() {
     var root = els.result;
     var r = state.result;
     if (!root) return;
-    if (!r) {
+    if (!r && !state.subject) {
       var current = $("ens-panel-scan");
       if (current && root.contains(current)) {
         current.className = "ens-panel ens-panel--scan ens-panel--standalone";
@@ -1658,19 +1710,16 @@
     var scanNodes = scanPanel ? Array.prototype.slice.call(scanPanel.childNodes) : [];
     if (scanPanel && scanPanel.classList.contains("ens-panel--standalone")) scanPanel.remove();
     root.hidden = false;
-    var related = renderRelated(r);
-    var posts = renderPosts();
-    var gh = renderGithub();
+    var profileHtml;
+    if (r) {
+      profileHtml = renderProfile(r);
+    } else {
+      profileHtml = '<p class="ens-note">' + esc(state.loading
+        ? t("正在读取 " + state.subject + " 的 ENS 资料…", "Reading ENS profile for " + state.subject + "…")
+        : t("暂时无法读取 ENS 主页，可切换到「身份扫描」查看扫描进度或结果。", "The ENS Profile is temporarily unavailable. Switch to Identity Scan to view its progress or result.")) + "</p>";
+    }
     root.innerHTML = renderTabs() +
-      '<div class="ens-panel" role="tabpanel" id="ens-panel-profile" aria-labelledby="ens-tab-profile">' +
-        '<div class="ens-profile-layout">' + renderSidebar(r) +
-          '<div class="ens-stream">' + renderDomain(r) + renderRecords(r) +
-            '<div class="ens-extra" id="ens-profile-posts"' + (posts ? "" : " hidden") + ">" + posts + "</div>" +
-            '<div class="ens-extra" id="ens-profile-github"' + (gh ? "" : " hidden") + ">" + gh + "</div>" +
-            '<section class="ens-card ens-section" id="ens-profile-related" data-ens-section="related"' + (related ? "" : " hidden") + ">" + related + "</section>" +
-          "</div>" +
-        "</div>" +
-      "</div>" +
+      '<div class="ens-panel" role="tabpanel" id="ens-panel-profile" aria-labelledby="ens-tab-profile">' + profileHtml + "</div>" +
       '<div class="ens-panel ens-panel--scan" role="tabpanel" id="ens-panel-scan" aria-labelledby="ens-tab-scan"><div id="ens-scan-intro"></div></div>';
     var newScan = $("ens-panel-scan");
     scanNodes.forEach(function (n) { if (n.id !== "ens-scan-intro") newScan.appendChild(n); });
@@ -1678,6 +1727,18 @@
     showTab(state.tab, true);
     bindAvatar();
     bindImages();
+  }
+  function renderProfile(r) {
+    var related = renderRelated(r);
+    var posts = renderPosts();
+    var gh = renderGithub();
+    return '<div class="ens-profile-layout">' + renderSidebar(r) +
+          '<div class="ens-stream">' + renderDomain(r) + renderRecords(r) +
+            '<div class="ens-extra" id="ens-profile-posts"' + (posts ? "" : " hidden") + ">" + posts + "</div>" +
+            '<div class="ens-extra" id="ens-profile-github"' + (gh ? "" : " hidden") + ">" + gh + "</div>" +
+            '<section class="ens-card ens-section" id="ens-profile-related" data-ens-section="related"' + (related ? "" : " hidden") + ">" + related + "</section>" +
+          "</div>" +
+        "</div>";
   }
   var avatarState = {};
   function bindAvatar() {
@@ -1728,8 +1789,9 @@
   function setBusy(busy) {
     var btn = $("scanner-submit");
     var label = $("scanner-submit-label");
-    if (btn) btn.disabled = !!busy;
-    if (label) label.textContent = busy ? t("查询中", "Looking up") : t("查询", "Look up");
+    // Always allow a newer query; it supersedes any query still in flight.
+    if (btn) btn.disabled = false;
+    if (label) label.textContent = t("查询", "Look up");
   }
 
   async function runLookup(raw, opts) {
@@ -1760,13 +1822,33 @@
     var seq = ++state.seq;
     state.loading = true;
     state.related = null;
+    state.extra = null;
+    state.result = null;
+    state.subject = parsed.value;
+    state.tab = opts.tab === "scan" ? "scan" : "profile";
     setBusy(true);
     setLookupStatus(t("正在查询 " + parsed.value + "…", "Looking up " + parsed.value + "…"));
+
+    var noAddress = function () {
+      if (seq === state.seq && window.OAO && typeof window.OAO.markScanNoAddress === "function") {
+        window.OAO.markScanNoAddress(parsed.value);
+      }
+    };
     try {
-      var r = parsed.kind === "address" ? await lookupAddress(parsed.value) : await lookupName(parsed.value);
+      // Start both independent requests in the same turn.
+      if (window.OAO && typeof window.OAO.runDeepScan === "function") {
+        Promise.resolve(window.OAO.runDeepScan(parsed.value)).catch(function () {});
+      }
+      var lookupPromise = parsed.kind === "address"
+        ? lookupAddress(parsed.value)
+        : lookupName(parsed.value, function (addr) {
+            if (addr && !addr.value) noAddress();
+          });
+      renderResult();
+      var r = await lookupPromise;
       if (seq !== state.seq) return;
+      if (parsed.kind === "name" && r.addressConfirmed && !r.address) noAddress();
       state.result = r;
-      state.tab = opts.tab === "scan" ? "scan" : "profile";
       state.related = newRelated();
       state.extra = newExtra();
       setLookupStatus("");
@@ -1776,6 +1858,7 @@
     } catch (e) {
       if (seq !== state.seq) return;
       setLookupStatus("");
+      state.loading = false;
       state.result = null;
       renderResult();
       setLookupError('<p class="scanner-error__msg">' + esc(t("查询失败：公共以太坊节点暂时无法访问，请稍后重试。", "Lookup failed: public Ethereum RPC endpoints are temporarily unreachable. Please try again.")) + "</p>" +
@@ -1786,10 +1869,10 @@
   }
 
   function rerenderLang() {
-    var label = $("scanner-submit-label");
-    if (label && !state.loading) label.textContent = t("查询", "Look up");
+    setBusy(state.loading);
+    if (state.loading && state.subject) setLookupStatus(t("正在查询 " + state.subject + "…", "Looking up " + state.subject + "…"));
     if (state.completedNote) setNote(t("已自动补全为 " + state.completedNote, "Auto-completed as " + state.completedNote));
-    if (state.result) {
+    if (state.result || state.subject) {
       renderResult();
     } else if ($("ens-panel-scan")) {
       renderScanIntro();
@@ -1856,7 +1939,9 @@
     var deep = target.closest("#ens-deep-scan");
     if (deep) {
       var subj = scanSubject();
-      if (!subj) return;
+      if (!subj || deep.disabled) return;
+      if (!state.subject) { runLookup(subj); return; }
+      if (deepState().status === "running") return;
       if (window.OAO && typeof window.OAO.runDeepScan === "function") window.OAO.runDeepScan(subj);
       return;
     }
@@ -1903,7 +1988,7 @@
     if (scanInput) {
       ["input", "change"].forEach(function (ev) {
         scanInput.addEventListener(ev, function () {
-          if (!state.result) renderScanIntro();
+          if (!state.result && !state.subject) renderScanIntro();
         });
       });
     }
@@ -1918,6 +2003,7 @@
       version: VERSION,
       lookup: function (q, o) { return runLookup(q, o); },
       showTab: showTab,
+      updateScan: updateScan,
       state: state,
       _internals: { parseInput: parseInput, namehash: namehash, decodeContenthash: decodeContenthash }
     };
