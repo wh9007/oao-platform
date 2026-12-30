@@ -1140,6 +1140,7 @@
       if (langBtn) {
         state.lang = html.dataset.lang === "en" ? "en" : "zh";
         refreshWalletLabels();
+        rerenderScanReportForLang();
       }
     }, 0);
   });
