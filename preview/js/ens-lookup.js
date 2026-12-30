@@ -94,7 +94,7 @@
   root.oaoKeccak256 = keccak256;
 })(typeof window !== "undefined" ? window : globalThis);
 
-/* —— OAO ENS Lookup (preview 20261230a) ——
+/* —— OAO ENS Lookup (preview 20261230b) ——
    Public on-chain ENS lookup for the unified 「ENS 查询与身份扫描」 module.
    Reads Ethereum mainnet through public RPC endpoints (Universal Resolver, ENSv2 registry/registrar,
    ENSv1 registry/registrar). Related names / subnames / history come from the Goldsky ENS index and
@@ -102,7 +102,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "20261230a";
+  var VERSION = "20261230b";
   var RPCS = [
     "https://ethereum-rpc.publicnode.com",
     "https://eth.drpc.org",
@@ -670,7 +670,7 @@
   var state = {
     seq: 0,
     result: null,
-    tab: "overview",
+    tab: "profile",
     related: null,
     scan: { subject: null, status: "idle" },
     loading: false
@@ -868,39 +868,78 @@
     return '<a class="ens-link" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(text) + "</a>";
   }
 
-  function renderHeader(r) {
+  var SIDEBAR_KEYS = ["url", "email", "com.twitter", "com.github", "com.discord", "org.telegram", "com.reddit"];
+  var ICONS = {
+    url: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 4 6 4 9s-1.2 6-4 9c-2.8-3-4-6-4-9s1.2-6 4-9z"/>',
+    email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
+    "com.twitter": '<path d="M5 4l14 16M19 4 5 20"/>',
+    "com.github": '<path d="M9 19c-4 1.3-4-2-6-2m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.7 4.7 0 0 0-1.3-3.2A4.4 4.4 0 0 0 18.6 4S17.5 3.6 15 5.4a13.4 13.4 0 0 0-7 0C5.5 3.6 4.4 4 4.4 4a4.4 4.4 0 0 0-.1 3.3A4.7 4.7 0 0 0 3 10.5c0 4.6 2.7 5.7 5.5 6-.6.6-.5 1.1-.5 2V22"/>',
+    "com.discord": '<path d="M7.5 6.5a16 16 0 0 1 4.5-.7c1.6 0 3.1.2 4.5.7l1.5-1c2 1 3.2 2.2 3.5 3.2 1.2 3.6 1.5 7.2.8 9.8a13 13 0 0 1-4.7 2.1l-1.3-2M7.5 6.5 6 5.5c-2 1-3.2 2.2-3.5 3.2C1.3 12.3 1 15.9 1.7 18.5a13 13 0 0 0 4.7 2.1l1.3-2m0 0c2.8.8 5.8.8 8.6 0"/><circle cx="8.5" cy="13" r=".8"/><circle cx="15.5" cy="13" r=".8"/>',
+    "org.telegram": '<path d="m22 3-7 19-4-8-8-4L22 3zM11 14 22 3"/>',
+    "com.reddit": '<path d="M12 7c-4.4 0-8 2.5-8 5.8S7.6 19 12 19s8-2.9 8-6.2S16.4 7 12 7zM12 7l1.5-4 4 1"/><circle cx="9" cy="13" r=".8"/><circle cx="15" cy="13" r=".8"/>',
+    ens: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'
+  };
+  function recordLink(key, v) {
+    if (key === "url" || key === "avatar" || key === "header") return safeHttp(v);
+    if (key === "email") return safeMailto(v);
+    return socialLink(key, v);
+  }
+  function socialItem(href, label, icon, title, text) {
+    var svg = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + ICONS[icon] + "</svg>";
+    var content = (icon === "com.twitter" ? "" : svg) + "<span>" + esc(label) + "</span>";
+    if (!href) return '<span class="ens-social__item ens-social__item--text" title="' + esc(title) + '">' + svg + "<span>" + esc(label + ": " + text) + "</span></span>";
+    return '<a class="ens-social__item" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(title) + '" aria-label="' + esc(label + ": " + title) + '">' + content + "</a>";
+  }
+
+  function renderSidebar(r) {
     var name = r.name;
     var display = name || shortAddr(r.address);
-    var initial = String(name ? name.charAt(0) : (r.address || "?").slice(2, 3)).toUpperCase();
+    var initial = String(name ? Array.from(name)[0] : (r.address || "?").slice(2, 3)).toUpperCase();
     var avatar = name && r.status !== "available"
-      ? '<img class="ens-avatar__img" src="' + esc(AVATAR_BASE + encodeURIComponent(name)) + '" alt="" width="64" height="64" referrerpolicy="no-referrer" decoding="async">'
+      ? '<img class="ens-avatar__img" src="' + esc(AVATAR_BASE + encodeURIComponent(name)) + '" alt="" width="88" height="88" referrerpolicy="no-referrer" decoding="async">'
       : "";
-    var html = '<div class="ens-head">' +
+    var html = '<aside class="ens-profile" aria-label="' + esc(t("个人资料", "Profile")) + '">' +
       '<div class="ens-avatar" aria-hidden="true">' + avatar + '<span class="ens-avatar__fallback">' + esc(initial) + "</span></div>" +
-      '<div class="ens-head__main">' +
-        '<div class="ens-head__title"><span class="ens-head__name">' + esc(display) + "</span>" + statusBadge(r.status) + "</div>" +
-        '<div class="ens-head__meta">';
+      '<div class="ens-profile__title"><span class="ens-head__name">' + esc(display) + "</span>" + statusBadge(r.status) + "</div>";
     if (r.kind === "address" && r.primaryName) {
-      html += '<span class="ens-head__sub">' + esc(t("主域名 · 查询地址 ", "Primary name · queried address ")) + "</span>";
+      html += '<p class="ens-profile__queried">' + esc(t("通过地址查询到的主域名", "Primary name of the queried address")) + "</p>";
     }
+    if (r.texts.description) html += '<p class="ens-profile__bio ens-bio">' + esc(r.texts.description) + "</p>";
+    html += '<div class="ens-profile__address">';
     if (r.address) {
       html += copyButton(r.address, shortAddr(r.address), t("复制地址", "Copy address"));
-    } else if (r.kind === "name") {
-      html += '<span class="ens-head__sub">' + esc(t("未设置 ETH 地址", "No ETH address set")) + "</span>";
+      var rev;
+      if (r.kind === "address" && !r.name) {
+        rev = r.primaryMismatch
+          ? '<span class="ens-flag ens-flag--warn">' + esc(t("反向解析不一致：", "Reverse resolution mismatch: ") + r.primaryMismatch) + "</span>"
+          : '<span class="ens-flag">' + esc(t("未设置主域名", "No primary name set")) + "</span>";
+      } else if (r.reverse === undefined) rev = '<span class="ens-sub">' + esc(t("反向解析暂不可用", "Reverse lookup unavailable")) + "</span>";
+      else if (r.reverseMatch) rev = '<span class="ens-flag ens-flag--ok">' + esc(t("✓ 反向解析一致", "✓ Primary name verified")) + "</span>";
+      else if (r.reverse) rev = '<span class="ens-flag ens-flag--warn">' + esc(t("反向解析为 ", "Reverse resolves to ") + r.reverse) + "</span>";
+      else rev = '<span class="ens-flag">' + esc(t("未设置反向解析", "Not reverse-verified")) + "</span>";
+      html += rev;
+    } else if (r.kind === "name" && r.status !== "available" && r.status !== "unregistered") {
+      html += '<span class="ens-sub">' + esc(t("未设置 ETH 地址", "No ETH address set")) + "</span>";
     }
-    if (name) {
-      html += extLink(ENS_APP + encodeURIComponent(name), t("在 ENS App 查看 ↗", "View in ENS App ↗"));
-    }
-    html += "</div></div></div>";
+    html += "</div>";
+
+    html += '<div class="ens-social">';
+    TEXT_KEYS.forEach(function (k) {
+      var key = k[0], v = r.texts[key];
+      if (SIDEBAR_KEYS.indexOf(key) < 0 || !v) return;
+      var label = key === "com.twitter" ? "X" : t(k[1], k[2]);
+      html += socialItem(recordLink(key, v), label, key, v, v);
+    });
+    if (name) html += socialItem(ENS_APP + encodeURIComponent(name), "ENS App", "ens", name, name);
+    else if (r.address) html += socialItem(ENS_APP + encodeURIComponent(r.address), "ENS App", "ens", r.address, r.address);
+    html += "</div></aside>";
     return html;
   }
 
   function renderTabs() {
     var tabs = [
-      ["overview", "概览", "Overview"],
-      ["records", "记录", "Records"],
-      ["related", "相关域名", "Related names"],
-      ["scan", "身份扫描", "Identity scan"]
+      ["profile", "ENS 主页", "ENS Profile"],
+      ["scan", "身份扫描", "Identity Scan"]
     ];
     return '<div class="ens-tabs" role="tablist" aria-label="' + esc(t("查询结果", "Lookup result")) + '">' +
       tabs.map(function (tb) {
@@ -909,137 +948,97 @@
       }).join("") + "</div>";
   }
 
-  function renderOverview(r) {
-    var html = '<div class="ens-grid">';
-    // left column
-    html += '<dl class="ens-card">';
-    html += '<p class="ens-card__title">' + esc(t("身份资料", "Profile")) + "</p>";
+  function sectionStart(id, zh, en) {
+    return '<section class="ens-card ens-section" data-ens-section="' + id + '"><h3 class="ens-section__title">' + esc(t(zh, en)) + "</h3>";
+  }
+
+  function renderDomain(r) {
+    var html = sectionStart("domain", "域名状态与解析", "Domain & Resolution");
+    var rows = "";
     if (r.kind === "address" && !r.name) {
-      html += row("地址", "Address", copyButton(r.address, r.address, t("复制地址", "Copy address")), { mono: true });
-      html += row("主域名", "Primary name", r.primaryMismatch
-        ? esc(r.primaryMismatch) + ' <span class="ens-flag ens-flag--warn">' + esc(t("正向解析不一致", "Forward resolution mismatch")) + "</span>"
-        : empty("无主域名", "No primary name"));
-      html += row("ETH 余额", "ETH balance", r.balance == null ? empty("暂不可用", "Unavailable") : esc(fmtEth(r.balance)), { mono: true });
-      html += '<p class="ens-note">' + esc(t("该地址没有通过验证的 ENS 主域名。可在「相关域名」查看它关联的域名。", "This address has no verified ENS primary name. See “Related names” for names linked to it.")) + "</p>";
-      html += "</dl></div>";
-      return html;
+      rows += row("地址", "Address", copyButton(r.address, r.address, t("复制地址", "Copy address")), { mono: true });
+      rows += row("ETH 余额", "ETH balance", r.balance == null ? empty("暂不可用", "Unavailable") : esc(fmtEth(r.balance)), { mono: true });
+      if (r.primaryMismatch) rows += row("反向名称", "Reverse name", esc(r.primaryMismatch) + ' <span class="ens-flag ens-flag--warn">' + esc(t("正向解析不一致", "Forward resolution mismatch")) + "</span>");
+      return html + '<dl class="ens-list">' + rows + "</dl>" +
+        '<p class="ens-note">' + esc(t("该地址没有通过验证的 ENS 主域名。", "This address has no verified ENS primary name.")) + "</p></section>";
     }
     if (r.status === "available") {
-      html += row("名称", "Name", esc(r.name), { mono: true });
-      html += row("状态", "Status", statusBadge("available"));
       var price = r.price ? fmtUsdc(r.price.base + r.price.premium) : null;
-      html += row("参考价格", "Indicative price", price
-        ? esc(price) + ' <span class="ens-sub">' + esc(t("/ 1 年（ENSv2 注册合约报价，不含网络费）", "/ 1 year (quoted by the ENSv2 registrar, excl. network fees)")) + "</span>"
+      rows += row("状态", "Status", statusBadge("available"));
+      rows += row("参考价格", "Indicative price", price
+        ? '<strong>' + esc(price) + '</strong> <span class="ens-sub">' + esc(t("/ 1 年（ENSv2 注册合约报价，不含网络费）", "/ 1 year (quoted by the ENSv2 registrar, excl. network fees)")) + "</span>"
         : empty("暂不可用", "Unavailable"));
-      html += row("注册", "Register", extLink(ENS_APP + encodeURIComponent(r.name), t("前往 ENS App 注册 ↗", "Register in ENS App ↗")));
-      html += '<p class="ens-note">' + esc(t("该 .eth 名称当前可以注册。价格会随市场和名称长度变化，以 ENS App 为准。", "This .eth name is currently available to register. Prices vary with the market and name length; the ENS App is authoritative.")) + "</p>";
-      html += "</dl></div>";
-      return html;
+      html += '<dl class="ens-list">' + rows + "</dl>";
+      html += '<div class="ens-register"><a class="btn btn--primary" href="' + esc(ENS_APP + encodeURIComponent(r.name)) + '" target="_blank" rel="noopener noreferrer">' + esc(t("前往 ENS App 注册 ↗", "Register in ENS App ↗")) + "</a></div>";
+      return html + '<p class="ens-note">' + esc(t("该 .eth 名称当前可以注册。价格会随市场和名称长度变化，以 ENS App 为准。", "This .eth name is currently available to register. Prices vary with the market and name length; the ENS App is authoritative.")) + "</p></section>";
     }
-    html += row("简介", "Bio", r.texts.description ? '<span class="ens-bio">' + esc(r.texts.description) + "</span>" : empty("未设置", "Not set"));
-    if (r.texts.name) html += row("显示名称", "Display name", esc(r.texts.name));
-    html += "</dl>";
-
-    // right column
-    html += '<dl class="ens-card">';
-    html += '<p class="ens-card__title">' + esc(t("链上信息", "On-chain")) + "</p>";
+    if (r.expiry) {
+      var exp = esc(fmtDate(r.expiry)) + ' <span class="ens-sub">(UTC+8)</span>';
+      if (r.status === "grace" && r.graceEnd) exp += '<br><span class="ens-sub">' + esc(t("宽限期至 ", "Grace period ends ") + fmtDate(r.graceEnd)) + "</span>";
+      rows += row("到期时间", "Expiry", exp + (r.protocol ? ' <span class="ens-proto">' + esc(r.protocol) + "</span>" : ""), { mono: true });
+    }
     if (r.address) {
-      var rev;
-      if (r.reverse === undefined) rev = '<span class="ens-sub">' + esc(t("反向解析暂不可用", "Reverse lookup unavailable")) + "</span>";
-      else if (r.reverseMatch) rev = '<span class="ens-flag ens-flag--ok">' + esc(t("反向解析一致", "Primary name verified")) + "</span>";
-      else if (r.reverse) rev = '<span class="ens-flag ens-flag--warn">' + esc(t("反向解析为 ", "Reverse resolves to ") + r.reverse) + "</span>";
-      else rev = '<span class="ens-flag">' + esc(t("未设置反向解析", "Not reverse-verified")) + "</span>";
-      html += row("ETH 地址", "ETH address", copyButton(r.address, r.address, t("复制地址", "Copy address")) + " " + rev, { mono: true });
-      if (r.balance != null) html += row("ETH 余额", "ETH balance", esc(fmtEth(r.balance)), { mono: true });
-    } else {
-      html += row("ETH 地址", "ETH address", empty("未设置 ETH 地址", "No ETH address set"));
+      rows += row("ETH 地址", "ETH address", copyButton(r.address, r.address, t("复制地址", "Copy address")), { mono: true });
     }
-    if (r.is2LD) {
-      if (r.expiry) {
-        var exp = esc(fmtDate(r.expiry)) + ' <span class="ens-sub">' + esc("(UTC+8)") + "</span>";
-        if (r.status === "grace" && r.graceEnd) exp += '<br><span class="ens-sub">' + esc(t("宽限期至 ", "Grace period ends ") + fmtDate(r.graceEnd)) + "</span>";
-        html += row("到期时间", "Expiry", exp + (r.protocol ? ' <span class="ens-proto">' + esc(r.protocol) + "</span>" : ""), { mono: true });
-      } else {
-        html += row("到期时间", "Expiry", empty("无到期时间", "No expiry"));
-      }
-    } else if (r.kind === "name" || r.primaryName) {
-      html += row("到期时间", "Expiry", '<span class="ens-sub">' + esc(t("子域名没有独立的注册到期时间", "Subnames have no separate registration expiry")) + "</span>");
-    }
-    var url = r.texts.url;
-    var safe = safeHttp(url);
-    html += row("官网", "Website", url ? (safe ? extLink(safe, url) : esc(url)) : empty("未设置", "Not set"));
+    if (r.balance != null) rows += row("ETH 余额", "ETH balance", esc(fmtEth(r.balance)), { mono: true });
     if (r.contenthash) {
       var ch = r.contenthash;
       var link = contentLink(ch.uri);
-      html += row("Contenthash", "Contenthash", ch.uri
+      rows += row("Contenthash", "Contenthash", ch.uri
         ? (link ? extLink(link, ch.uri) : esc(ch.uri))
         : '<span class="ens-sub">' + esc(ch.raw) + "</span>", { mono: true });
-    } else {
-      html += row("Contenthash", "Contenthash", empty("未设置", "Not set"));
     }
+    if (r.protocol && !r.expiry) rows += row("协议版本", "Protocol version", '<span class="ens-proto">' + esc(r.protocol) + "</span>");
+    if (rows) html += '<dl class="ens-list">' + rows + "</dl>";
     if (r.status === "registered" && !r.is2LD && !r.address) {
-      html += '<p class="ens-note">' + esc(t("该子域名已注册，但没有设置 ETH 地址。", "This subname is registered but has no ETH address set.")) + "</p>";
+      html += '<p class="ens-note">' + esc(t("该名称已注册，但没有设置 ETH 地址。", "This name is registered but has no ETH address set.")) + "</p>";
     }
     if (r.status === "unregistered") {
       html += '<p class="ens-note">' + esc(t("链上没有找到该名称的注册记录。", "No registration record was found on-chain for this name.")) + "</p>";
     }
-    html += "</dl></div>";
-    return html;
+    if (r.name) {
+      var summary = t("域名详情", "Domain details") + '<span class="ens-details__keys">Owner · Manager · Resolver' + (r.protocol ? " · " + esc(r.protocol) : "") + "</span>";
+      html += '<details class="ens-details"><summary>' + summary + '</summary><dl class="ens-card ens-card--flat">';
+      html += row("名称", "Name", esc(r.name), { mono: true });
+      if (r.owner) html += row("Owner", "Owner", copyButton(r.owner, r.owner, t("复制地址", "Copy address")), { mono: true });
+      if (r.manager) html += row("Manager", "Manager", copyButton(r.manager, r.manager, t("复制地址", "Copy address")), { mono: true });
+      if (r.resolver) html += row("Resolver", "Resolver", copyButton(r.resolver, r.resolver, t("复制地址", "Copy address")), { mono: true });
+      if (r.protocol) html += row("协议版本", "Protocol version", '<span class="ens-proto">' + esc(r.protocol) + "</span>");
+      if (r.is2LD && r.expiry) html += row("到期时间", "Expiry", esc(fmtDateTime(r.expiry)) + ' <span class="ens-sub">(UTC+8)</span>', { mono: true });
+      else if (!r.is2LD && r.status !== "unregistered") html += row("到期时间", "Expiry", '<span class="ens-sub">' + esc(t("该名称没有独立的注册到期时间", "This name has no separate registration expiry")) + "</span>");
+      html += row("Namehash", "Namehash", '<span class="ens-sub">0x' + esc(hex(namehash(r.name))) + "</span>", { mono: true });
+      html += "</dl></details>";
+    }
+    return html + "</section>";
   }
 
   function renderRecords(r) {
-    if (r.kind === "address" && !r.name) {
-      return '<p class="ens-note">' + esc(t("该地址没有已验证的主域名，因此没有可显示的 ENS 记录。", "This address has no verified primary name, so there are no ENS records to show.")) + "</p>";
-    }
-    if (r.status === "available") {
-      return '<p class="ens-note">' + esc(t("该名称尚未注册，没有记录。", "This name is not registered, so it has no records.")) + "</p>";
-    }
-    var html = '<div class="ens-grid">';
-    html += '<dl class="ens-card"><p class="ens-card__title">' + esc(t("文本与社交记录", "Text & social records")) + "</p>";
-    var count = 0;
+    var texts = "";
     TEXT_KEYS.forEach(function (k) {
       var key = k[0];
-      if (key === "description") return;
+      if (key === "description" || SIDEBAR_KEYS.indexOf(key) >= 0) return;
       var v = r.texts[key];
       if (!v) return;
-      count++;
-      var link = null;
-      if (key === "url" || key === "avatar" || key === "header") link = safeHttp(v);
-      else if (key === "email") link = safeMailto(v);
-      else link = socialLink(key, v);
-      html += row(k[1], k[2], link ? extLink(link, v) : esc(v));
+      var linkable = key === "avatar" || key === "header" || ["com.linkedin", "com.instagram", "com.youtube"].indexOf(key) >= 0;
+      var link = linkable ? recordLink(key, v) : safeHttpValueOnly(v);
+      texts += row(k[1], k[2], link ? extLink(link, v) : '<span class="ens-bio">' + esc(v) + "</span>");
     });
-    if (r.texts.description) { count++; html += row("简介", "Bio", '<span class="ens-bio">' + esc(r.texts.description) + "</span>"); }
-    if (!count) html += '<p class="ens-note">' + esc(t("没有文本记录。", "No text records.")) + "</p>";
-    html += "</dl>";
-
-    html += '<dl class="ens-card"><p class="ens-card__title">' + esc(t("多链地址", "Multichain addresses")) + "</p>";
-    if (r.coins.length) {
-      r.coins.forEach(function (c) {
-        html += row(c.coin[1], c.coin[1], copyButton(c.display, c.display, t("复制地址", "Copy address")), { mono: true });
-      });
-    } else {
-      html += '<p class="ens-note">' + esc(t("没有设置链上地址。", "No addresses set.")) + "</p>";
-    }
-    if (r.contenthash) {
-      var link = contentLink(r.contenthash.uri);
-      html += row("Contenthash", "Contenthash", r.contenthash.uri ? (link ? extLink(link, r.contenthash.uri) : esc(r.contenthash.uri)) : esc(r.contenthash.raw), { mono: true });
-    }
-    html += "</dl></div>";
-
-    html += '<details class="ens-details"><summary>' + esc(t("域名详情", "Domain details")) + "</summary><dl class=\"ens-card ens-card--flat\">";
-    html += row("名称", "Name", esc(r.name), { mono: true });
-    html += row("Owner", "Owner", r.owner ? copyButton(r.owner, r.owner, t("复制地址", "Copy address")) : empty("—", "—"), { mono: true });
-    html += row("Manager", "Manager", r.manager ? copyButton(r.manager, r.manager, t("复制地址", "Copy address")) : empty("—", "—"), { mono: true });
-    html += row("Resolver", "Resolver", r.resolver ? copyButton(r.resolver, r.resolver, t("复制地址", "Copy address")) : empty("未设置", "Not set"), { mono: true });
-    html += row("协议版本", "Protocol version", r.protocol ? '<span class="ens-proto">' + esc(r.protocol) + "</span>" : empty("—", "—"));
-    if (r.is2LD && r.expiry) html += row("到期时间", "Expiry", esc(fmtDateTime(r.expiry)) + ' <span class="ens-sub">(UTC+8)</span>', { mono: true });
-    html += row("Namehash", "Namehash", '<span class="ens-sub">0x' + esc(hex(namehash(r.name))) + "</span>", { mono: true });
-    html += "</dl></details>";
-    return html;
+    var coins = "";
+    r.coins.forEach(function (c) {
+      if (c.coin[0] === 60 || !c.display) return;
+      coins += row(c.coin[1], c.coin[1], copyButton(c.display, c.display, t("复制地址", "Copy address")), { mono: true });
+    });
+    if (!texts && !coins) return "";
+    var html = sectionStart("records", "文本记录与多链地址", "Records & Addresses");
+    if (texts) html += '<div class="ens-subhead">' + esc(t("文本记录", "Text records")) + '</div><dl class="ens-list">' + texts + "</dl>";
+    if (coins) html += '<div class="ens-subhead">' + esc(t("多链地址", "Multichain addresses")) + '</div><dl class="ens-list">' + coins + "</dl>";
+    return html + "</section>";
+  }
+  function safeHttpValueOnly(v) {
+    return /^https?:\/\//i.test(String(v || "").trim()) ? safeHttp(v) : null;
   }
 
-  /* related names (lazy) */
+  /* related names (async, non-blocking) */
   async function goldsky(path) {
     var res = await fetchTimeout(GOLDSKY + path, { headers: { Accept: "application/json" } }, 12000);
     if (res.status === 404) return { data: [], page: {} };
@@ -1094,11 +1093,11 @@
     renderRelatedPanel();
     var subj = relatedSubject(r);
     var seq = state.seq;
-    await Promise.all([
-      loadRelatedList("names", subj, false),
-      loadRelatedList("subs", subj, false),
-      loadRelatedList("hist", subj, false)
-    ]);
+    await Promise.all(["names", "subs", "hist"].map(function (kind) {
+      return loadRelatedList(kind, subj, false).then(function () {
+        if (seq === state.seq && state.related === rel && state.result === r) renderRelatedPanel();
+      });
+    }));
     if (seq !== state.seq) return;
     rel.loading = false;
     rel.loaded = true;
@@ -1124,29 +1123,16 @@
     return '<li><button type="button" class="ens-chip" data-lookup="' + esc(name) + '">' + esc(name) + "</button>" +
       (meta ? '<span class="ens-chip__meta">' + esc(meta) + "</span>" : "") + "</li>";
   }
-  function renderRelatedList(kind, titleZh, titleEn, subj, emptyZh, emptyEn, skip) {
+  function renderRelatedList(kind, titleZh, titleEn) {
     var rel = state.related;
     var list = rel[kind];
-    var html = '<section class="ens-card ens-related__group"><p class="ens-card__title">' + esc(t(titleZh, titleEn)) +
-      (list.done && !list.error ? ' <span class="ens-count">' + list.items.length + (list.more ? "+" : "") + "</span>" : "") + "</p>";
-    if (skip) {
-      html = html.replace(/ <span class="ens-count">[^<]*<\/span>/, "");
-      html += '<p class="ens-note">' + esc(t(skip[0], skip[1])) + "</p></section>";
-      return html;
-    }
-    if (!list.done) {
-      html += '<p class="ens-note">' + esc(t("加载中…", "Loading…")) + "</p></section>";
-      return html;
-    }
-    if (list.error) {
-      html += '<p class="ens-note">' + esc(t("暂时无法读取索引数据。", "Index data is temporarily unavailable.")) +
-        ' <button type="button" class="ens-more" data-related-retry="' + kind + '">' + esc(t("重试", "Retry")) + "</button></p></section>";
-      return html;
-    }
-    if (!list.items.length) {
-      html += '<p class="ens-note">' + esc(t(emptyZh, emptyEn)) + "</p></section>";
-      return html;
-    }
+    if (!list.done) return "";
+    if (!list.items.length && !list.error) return "";
+    var html = '<div class="ens-related__group" data-ens-related="' + kind + '"><h4 class="ens-subhead">' + esc(t(titleZh, titleEn)) +
+      (list.items.length ? ' <span class="ens-count">' + list.items.length + (list.more ? "+" : "") + "</span>" : "") + "</h4>";
+    var errorHtml = list.error ? '<p class="ens-note">' + esc(t("暂时无法读取索引数据。", "Index data is temporarily unavailable.")) +
+        ' <button type="button" class="ens-more" data-related-retry="' + kind + '">' + esc(t("重试", "Retry")) + "</button></p>" : "";
+    if (!list.items.length) return html + errorHtml + "</div>";
     var items = list.items.slice(0, list.shown);
     if (kind === "hist") {
       html += '<ol class="ens-history">' + items.map(function (e) {
@@ -1169,26 +1155,36 @@
     if (list.items.length > list.shown || list.more) {
       html += '<button type="button" class="ens-more" data-related-more="' + kind + '">' + esc(t("显示更多", "Show more")) + "</button>";
     }
-    html += "</section>";
+    html += errorHtml + "</div>";
     return html;
   }
   function renderRelated(r) {
     var rel = state.related;
-    if (!rel) return '<p class="ens-note">' + esc(t("加载中…", "Loading…")) + "</p>";
     var subj = relatedSubject(r);
-    var html = '<div class="ens-related">';
-    html += renderRelatedList("names", "该地址关联的域名", "Names linked to this address", subj, "没有找到关联域名。", "No linked names found.",
-      subj.address ? null : ["该名称没有 ETH 地址，无法列出地址关联的域名。", "This name has no ETH address, so address-linked names cannot be listed."]);
-    html += renderRelatedList("subs", "直属子域名", "Direct subnames", subj, "没有直属子域名。", "No direct subnames.",
-      subj.name ? null : ["没有主域名，无法列出子域名。", "No primary name, so subnames cannot be listed."]);
-    html += renderRelatedList("hist", "域名历史", "Domain history", subj, "没有历史记录。", "No history found.",
-      subj.name ? null : ["没有主域名，无法列出域名历史。", "No primary name, so history cannot be listed."]);
-    html += '</div><p class="ens-note ens-note--src">' + esc(t("关联域名、子域名与历史来自 Goldsky ENS 索引；名称状态与记录以链上查询为准。时间为 UTC+8。", "Linked names, subnames and history come from the Goldsky ENS index; name status and records follow the on-chain lookup. Times are UTC+8.")) + "</p>";
+    var hasName = !!(subj.name && !subj.skipName);
+    if (!subj.address && !hasName) return "";
+    var groups = "";
+    var loading = !rel;
+    if (rel) {
+      groups += renderRelatedList("names", "该地址关联的域名", "Names linked to this address");
+      groups += renderRelatedList("subs", "直属子域名", "Direct subnames");
+      groups += renderRelatedList("hist", "域名历史", "Domain history");
+      loading = (subj.address && !rel.names.done) || (hasName && (!rel.subs.done || !rel.hist.done));
+    }
+    if (!groups && !loading) return "";
+    var html = '<h3 class="ens-section__title">' + esc(t("相关域名与记录", "Related Names & History")) + "</h3>";
+    if (groups) html += '<div class="ens-related">' + groups + "</div>";
+    if (loading) html += '<p class="ens-note ens-related__loading" role="status"><span class="ens-related__dot" aria-hidden="true"></span>' + esc(t("正在加载相关域名与记录…", "Loading related names and history…")) + "</p>";
+    else html += '<p class="ens-note ens-note--src">' + esc(t("关联域名、子域名与历史来自 Goldsky ENS 索引；名称状态与记录以链上查询为准。时间为 UTC+8。", "Linked names, subnames and history come from the Goldsky ENS index; name status and records follow the on-chain lookup. Times are UTC+8.")) + "</p>";
     return html;
   }
   function renderRelatedPanel() {
-    var p = $("ens-panel-related");
-    if (p && state.result) p.innerHTML = renderRelated(state.result);
+    var p = $("ens-profile-related");
+    if (p && state.result) {
+      var html = renderRelated(state.result);
+      p.innerHTML = html;
+      p.hidden = !html;
+    }
   }
 
   /* identity scan tab */
@@ -1217,21 +1213,38 @@
     var root = els.result;
     var r = state.result;
     if (!root) return;
-    if (!r) { root.hidden = true; root.innerHTML = ""; return; }
+    if (!r) {
+      var current = $("ens-panel-scan");
+      if (current && root.contains(current)) {
+        current.className = "ens-panel ens-panel--scan ens-panel--standalone";
+        current.setAttribute("role", "region");
+        current.removeAttribute("aria-labelledby");
+        current.setAttribute("aria-label", t("身份扫描", "Identity Scan"));
+        current.hidden = false;
+        current.addEventListener("click", onClick);
+        root.parentNode.insertBefore(current, root.nextSibling);
+      }
+      root.hidden = true;
+      root.innerHTML = "";
+      renderScanIntro();
+      return;
+    }
     var scanPanel = document.querySelector("#scanner .ens-panel--standalone") || $("ens-panel-scan");
     var scanNodes = scanPanel ? Array.prototype.slice.call(scanPanel.childNodes) : [];
     if (scanPanel && scanPanel.classList.contains("ens-panel--standalone")) scanPanel.remove();
     root.hidden = false;
-    root.innerHTML = renderHeader(r) + renderTabs() +
-      '<div class="ens-panel" role="tabpanel" id="ens-panel-overview" aria-labelledby="ens-tab-overview"></div>' +
-      '<div class="ens-panel" role="tabpanel" id="ens-panel-records" aria-labelledby="ens-tab-records"></div>' +
-      '<div class="ens-panel" role="tabpanel" id="ens-panel-related" aria-labelledby="ens-tab-related"></div>' +
+    var related = renderRelated(r);
+    root.innerHTML = renderTabs() +
+      '<div class="ens-panel" role="tabpanel" id="ens-panel-profile" aria-labelledby="ens-tab-profile">' +
+        '<div class="ens-profile-layout">' + renderSidebar(r) +
+          '<div class="ens-stream">' + renderDomain(r) + renderRecords(r) +
+            '<section class="ens-card ens-section" id="ens-profile-related" data-ens-section="related"' + (related ? "" : " hidden") + ">" + related + "</section>" +
+          "</div>" +
+        "</div>" +
+      "</div>" +
       '<div class="ens-panel ens-panel--scan" role="tabpanel" id="ens-panel-scan" aria-labelledby="ens-tab-scan"><div id="ens-scan-intro"></div></div>';
-    $("ens-panel-overview").innerHTML = renderOverview(r);
-    $("ens-panel-records").innerHTML = renderRecords(r);
-    $("ens-panel-related").innerHTML = renderRelated(r);
     var newScan = $("ens-panel-scan");
-    scanNodes.forEach(function (n) { if (!(n.id === "ens-scan-intro")) newScan.appendChild(n); });
+    scanNodes.forEach(function (n) { if (n.id !== "ens-scan-intro") newScan.appendChild(n); });
     renderScanIntro();
     showTab(state.tab, true);
     bindAvatar();
@@ -1253,14 +1266,14 @@
     else if (img.complete) { if (img.naturalWidth === 0) { avatarState[src] = "fail"; fail(); } else { avatarState[src] = "ok"; wrap.classList.add("is-loaded"); } }
   }
   function showTab(tab, silent) {
+    if (tab !== "scan") tab = "profile";
     state.tab = tab;
-    ["overview", "records", "related", "scan"].forEach(function (k) {
+    ["profile", "scan"].forEach(function (k) {
       var p = $("ens-panel-" + k);
       var b = $("ens-tab-" + k);
       if (p) p.hidden = k !== tab;
       if (b) { b.setAttribute("aria-selected", k === tab ? "true" : "false"); b.tabIndex = k === tab ? 0 : -1; }
     });
-    if (tab === "related") loadRelated();
     if (tab === "scan") renderScanIntro();
   }
 
@@ -1323,9 +1336,11 @@
       var r = parsed.kind === "address" ? await lookupAddress(parsed.value) : await lookupName(parsed.value);
       if (seq !== state.seq) return;
       state.result = r;
-      state.tab = opts.tab || "overview";
+      state.tab = opts.tab === "scan" ? "scan" : "profile";
+      state.related = newRelated();
       setLookupStatus("");
       renderResult();
+      loadRelated();
     } catch (e) {
       if (seq !== state.seq) return;
       setLookupStatus("");
@@ -1421,12 +1436,12 @@
   function onKey(e) {
     var tab = e.target && e.target.closest && e.target.closest("[data-ens-tab]");
     if (!tab) return;
-    var order = ["overview", "records", "related", "scan"];
+    var order = ["profile", "scan"];
     var i = order.indexOf(state.tab);
-    if (e.key === "ArrowRight") i = (i + 1) % 4;
-    else if (e.key === "ArrowLeft") i = (i + 3) % 4;
+    if (e.key === "ArrowRight") i = (i + 1) % order.length;
+    else if (e.key === "ArrowLeft") i = (i + order.length - 1) % order.length;
     else if (e.key === "Home") i = 0;
-    else if (e.key === "End") i = 3;
+    else if (e.key === "End") i = order.length - 1;
     else return;
     e.preventDefault();
     showTab(order[i]);

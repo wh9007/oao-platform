@@ -1581,7 +1581,7 @@
     });
   }
 
-  /* ENS lookup module (preview 20261230a): lazy-loaded on first scanner interaction.
+  /* ENS lookup module (preview 20261230b): lazy-loaded on first scanner interaction.
      The form runs the public on-chain lookup; the deep scan runs from the 「身份扫描」 tab. */
   var ensLookupPromise = null;
   function loadEnsLookup() {
@@ -1589,7 +1589,7 @@
     if (ensLookupPromise) return ensLookupPromise;
     ensLookupPromise = new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = "./js/ens-lookup.js?v=20261230a";
+      s.src = "./js/ens-lookup.js?v=20261230b";
       s.defer = true;
       s.onload = function () { resolve(window.OAOEnsLookup); };
       s.onerror = function () { ensLookupPromise = null; reject(new Error("lookup module failed")); };
