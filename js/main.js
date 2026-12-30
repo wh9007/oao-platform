@@ -105,6 +105,7 @@
 
     try { localStorage.setItem(LANG_KEY, next); } catch (e) {}
     refreshWalletLabels();
+    rerenderScanReportForLang();
     if (whatsOnCache && whatsOnCache.length) renderWhatsOn(whatsOnCache);
   }
 
@@ -710,9 +711,14 @@
   }
 
   /* —— MCP Scanner —— */
-  async function mcpCall(method, params) {
+  async function mcpCall(method, params, signal) {
     var id = state.mcpId++;
     var controller = new AbortController();
+    var onAbort = function () { controller.abort(); };
+    if (signal) {
+      if (signal.aborted) controller.abort();
+      else signal.addEventListener("abort", onAbort);
+    }
     var timer = setTimeout(function () { controller.abort(); }, 90000);
     try {
       var res = await fetch(MCP_ENDPOINT, {
@@ -731,14 +737,15 @@
       return data.result;
     } finally {
       clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", onAbort);
     }
   }
 
-  async function callTool(name, input) {
+  async function callTool(name, input, signal) {
     var result = await mcpCall("tools/call", {
       name: name,
       arguments: { input: input },
-    });
+    }, signal);
     if (!result) {
       throw new Error(t("服务无响应。", "Empty response from scanner."));
     }
@@ -982,23 +989,56 @@
     });
   }
 
+  var lastScanReport = null;
+  function rerenderScanReportForLang() {
+    updateScanLanguage();
+    var root = document.getElementById("scanner-report");
+    if (!lastScanReport || !root || root.hidden) return;
+    var active = root.querySelector("[data-tab][aria-selected='true']");
+    var tab = active ? active.getAttribute("data-tab") : null;
+    renderReport(lastScanReport);
+    if (tab && tab !== "transfers") {
+      var btn = root.querySelector('[data-tab="' + tab + '"]');
+      if (btn) btn.click();
+    }
+  }
+
   var scanTimer = null;
   var scanStartedAt = 0;
+  var scanSeq = 0;
+  var scanController = null;
+  var scanState = { subject: null, status: "idle", error: null, noRetry: false };
 
-  function setSubmitLabel(busy) {
-    var label = document.getElementById("scanner-submit-label");
-    var submit = document.getElementById("scanner-submit");
-    if (submit) submit.disabled = !!busy;
-    if (!label) return;
-    if (busy) {
-      label.removeAttribute("data-i18n");
-      label.textContent = t("扫描中", "Scanning");
-    } else {
-      label.setAttribute("data-i18n", "");
-      label.setAttribute("data-zh", "扫描");
-      label.setAttribute("data-en", "Scan");
-      label.textContent = t("扫描", "Scan");
+  function isNoAddressError(err) {
+    if (!err || err.name === "AbortError") return false;
+    var m = String(err.message || err || "");
+    return /did not resolve|does not resolve|could not resolve|cannot resolve|unable to resolve|failed to resolve|no (?:ethereum |eth )?address|unregistered|resolve to a valid|未解析|无法解析到|未绑定/i.test(m);
+  }
+
+  function notifyScan() {
+    if (window.OAOEnsLookup && typeof window.OAOEnsLookup.updateScan === "function") {
+      window.OAOEnsLookup.updateScan();
     }
+  }
+
+  function stopCurrentScan() {
+    scanSeq++;
+    var c = scanController;
+    scanController = null;
+    if (c) {
+      try { c.abort(); } catch (e) {}
+    }
+    hideScanStatus();
+  }
+
+  function clearScanOutput() {
+    var error = document.getElementById("scanner-error");
+    var report = document.getElementById("scanner-report");
+    var notice = document.getElementById("scanner-notice");
+    lastScanReport = null;
+    if (error) { error.hidden = true; error.innerHTML = ""; }
+    if (report) { report.hidden = true; report.innerHTML = ""; }
+    if (notice) { notice.hidden = true; notice.textContent = ""; }
   }
 
   function showScanStatus(input) {
@@ -1030,57 +1070,134 @@
     if (status) status.hidden = true;
   }
 
-  function showScanError(msg, retryInput) {
+  function renderScanMessage() {
     var error = document.getElementById("scanner-error");
+    var notice = document.getElementById("scanner-notice");
+    if (notice) {
+      notice.hidden = scanState.status !== "noaddress";
+      notice.textContent = scanState.status === "noaddress"
+        ? t(scanState.subject + " 未关联以太坊地址，因此无法进行钱包扫描。", scanState.subject + " has no linked Ethereum address, so a wallet scan is not applicable.")
+        : "";
+    }
     if (!error) return;
+    if (scanState.status !== "error") {
+      error.hidden = true;
+      error.innerHTML = "";
+      return;
+    }
+    var err = scanState.error;
+    var msg;
+    if (scanState.noRetry) {
+      msg = t("请输入 ENS 名称或 0x 地址。", "Enter an ENS name or 0x address.");
+    } else if (err && err.name === "AbortError") {
+      msg = t("扫描超时（超过 90 秒）。请稍后重试。", "Scan timed out (over 90s). Please try again.");
+    } else {
+      var detail = err && err.message ? err.message : String(err == null ? "" : err);
+      if (err && err.i18n) detail = t(err.i18n[0], err.i18n[1]);
+      msg = t("扫描失败：", "Scan failed: ") + detail;
+    }
+    var retryInput = scanState.subject || "";
     error.hidden = false;
     error.innerHTML =
       '<p class="scanner-error__msg">' + escapeHtml(msg) + "</p>" +
-      '<button type="button" class="btn btn--ghost scanner-error__retry" id="scanner-retry">' +
-        escapeHtml(t("重试", "Retry")) +
-      "</button>";
+      (scanState.noRetry ? "" :
+        '<button type="button" class="btn btn--ghost scanner-error__retry" id="scanner-retry">' +
+          escapeHtml(t("重试", "Retry")) +
+        "</button>");
     var retry = document.getElementById("scanner-retry");
     if (retry) {
       retry.addEventListener("click", function () {
-        runScan(retryInput || state.lastScanInput || "");
+        if (scanState.status === "error") runScan(retryInput || state.lastScanInput || "");
       });
     }
   }
 
+  function markScanNoAddress(input) {
+    if (!scanState.subject || scanState.subject !== input) return;
+    if (scanState.status === "noaddress") return;
+    stopCurrentScan();
+    clearScanOutput();
+    scanState = { subject: input, status: "noaddress", error: null, noRetry: false };
+    renderScanMessage();
+    notifyScan();
+  }
+
+  function updateScanLanguage() {
+    if (scanState.status === "running") {
+      var textEl = document.getElementById("scanner-status-text");
+      var elapsedEl = document.getElementById("scanner-status-elapsed");
+      if (textEl) textEl.textContent = t("正在扫描 " + scanState.subject + "…", "Scanning " + scanState.subject + "…");
+      if (elapsedEl) elapsedEl.textContent = Math.floor((Date.now() - scanStartedAt) / 1000) + "s";
+    } else {
+      renderScanMessage();
+    }
+  }
+
   async function runScan(rawInput) {
-    var error = document.getElementById("scanner-error");
-    var report = document.getElementById("scanner-report");
     var input = (rawInput || "").trim();
     if (!input) {
-      hideScanStatus();
-      setSubmitLabel(false);
-      if (error) {
-        error.hidden = false;
-        error.innerHTML = '<p class="scanner-error__msg">' + escapeHtml(t("请输入 ENS 名称或 0x 地址。", "Enter an ENS name or 0x address.")) + "</p>";
-      }
+      stopCurrentScan();
+      clearScanOutput();
+      scanState = { subject: null, status: "error", error: null, noRetry: true };
+      renderScanMessage();
+      notifyScan();
       return;
     }
-    if (error) { error.hidden = true; error.innerHTML = ""; }
-    if (report) { report.hidden = true; report.innerHTML = ""; }
+    stopCurrentScan();
+    var token = scanSeq;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    scanController = controller;
+    clearScanOutput();
     state.lastScanInput = input;
+    scanState = { subject: input, status: "running", error: null, noRetry: false };
     showScanStatus(input);
-    setSubmitLabel(true);
+    notifyScan();
 
+    var removeAbort = function () {};
     try {
-      var data = await callTool("analyze_ens", input);
-      hideScanStatus();
-      renderReport(data);
-    } catch (err) {
-      hideScanStatus();
-      var msg;
-      if (err && err.name === "AbortError") {
-        msg = t("扫描超时（超过 90 秒）。请稍后重试。", "Scan timed out (over 90s). Please try again.");
+      var request = callTool("analyze_ens", input, controller ? controller.signal : undefined);
+      var data;
+      if (controller) {
+        data = await new Promise(function (resolve, reject) {
+          var onAbort = function () {
+            var e = new Error("Aborted");
+            e.name = "AbortError";
+            reject(e);
+          };
+          controller.signal.addEventListener("abort", onAbort);
+          removeAbort = function () { controller.signal.removeEventListener("abort", onAbort); };
+          request.then(resolve, reject);
+        });
       } else {
-        msg = t("扫描失败：", "Scan failed: ") + (err && err.message ? err.message : String(err));
+        data = await request;
       }
-      showScanError(msg, input);
+      if (token !== scanSeq) return;
+      hideScanStatus();
+      if (!/^0x[0-9a-f]{40}$/i.test(input) && data && data.target &&
+          Object.prototype.hasOwnProperty.call(data.target, "resolvedAddress") &&
+          (!data.target.resolvedAddress || /^0x0{40}$/i.test(data.target.resolvedAddress))) {
+        scanState.status = "noaddress";
+        renderScanMessage();
+      } else {
+        lastScanReport = data;
+        renderReport(data);
+        scanState.status = "done";
+      }
+    } catch (err) {
+      if (token !== scanSeq) return;
+      hideScanStatus();
+      lastScanReport = null;
+      var report = document.getElementById("scanner-report");
+      if (report) { report.hidden = true; report.innerHTML = ""; }
+      scanState.status = isNoAddressError(err) && !/^0x[0-9a-f]{40}$/i.test(input) ? "noaddress" : "error";
+      scanState.error = err;
+      renderScanMessage();
     } finally {
-      setSubmitLabel(false);
+      removeAbort();
+      if (token === scanSeq) {
+        scanController = null;
+        notifyScan();
+      }
     }
   }
 
@@ -1125,6 +1242,7 @@
       if (langBtn) {
         state.lang = html.dataset.lang === "en" ? "en" : "zh";
         refreshWalletLabels();
+        rerenderScanReportForLang();
       }
     }, 0);
   });
@@ -1565,12 +1683,61 @@
     });
   }
 
+  /* ENS lookup module (preview 20261230d): lazy-loaded on first scanner interaction.
+     The form runs the public on-chain lookup and the deep scan in parallel. */
+  var ensLookupPromise = null;
+  function loadEnsLookup() {
+    if (window.OAOEnsLookup) return Promise.resolve(window.OAOEnsLookup);
+    if (ensLookupPromise) return ensLookupPromise;
+    ensLookupPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = "./js/ens-lookup.js?v=20261230d&rev=2";
+      s.defer = true;
+      s.onload = function () { resolve(window.OAOEnsLookup); };
+      s.onerror = function () { ensLookupPromise = null; reject(new Error("lookup module failed")); };
+      document.head.appendChild(s);
+    });
+    return ensLookupPromise;
+  }
+  function requestLookup(value) {
+    window.OAO.pendingLookup = { value: value };
+    loadEnsLookup().then(function (mod) {
+      if (mod && window.OAO.pendingLookup) {
+        var p = window.OAO.pendingLookup;
+        window.OAO.pendingLookup = null;
+        mod.lookup(p.value, p.opts || {});
+      }
+    }).catch(function () {
+      var err = document.getElementById("ens-lookup-error");
+      if (err) {
+        err.hidden = false;
+        err.innerHTML = '<p class="scanner-error__msg">' + escapeHtml(t("查询模块加载失败，请刷新页面重试。", "Could not load the lookup module. Please refresh and try again.")) + "</p>";
+      }
+    });
+  }
   var form = document.getElementById("scanner-form");
   if (form) {
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var input = document.getElementById("scanner-input");
-      runScan(input ? input.value : "");
+      var value = input ? input.value : "";
+      if (window.OAOEnsLookup) window.OAOEnsLookup.lookup(value);
+      else requestLookup(value);
+    });
+    var scannerSection = document.getElementById("scanner");
+    var warm = function () { loadEnsLookup().catch(function () {}); };
+    if (scannerSection) {
+      scannerSection.addEventListener("focusin", warm, { once: true });
+      scannerSection.addEventListener("pointerenter", warm, { once: true });
+      scannerSection.addEventListener("touchstart", warm, { once: true, passive: true });
+    }
+    var deepHost = document.getElementById("ens-panel-scan");
+    if (deepHost) deepHost.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest && e.target.closest("#ens-deep-scan");
+      if (!b || window.OAOEnsLookup) return;
+      var input = document.getElementById("scanner-input");
+      var v = (input && input.value.trim()) || "";
+      if (v) requestLookup(v);
     });
   }
 
@@ -1595,6 +1762,10 @@
     MCP_ENDPOINT: MCP_ENDPOINT,
     WALLETCONNECT_PROJECT_ID: WALLETCONNECT_PROJECT_ID,
     WALLET_CATALOG: WALLET_CATALOG,
+    runDeepScan: runScan,
+    markScanNoAddress: markScanNoAddress,
+    getDeepScanState: function () { return { subject: scanState.subject, status: scanState.status }; },
+    pendingLookup: null,
   };
 })();
 
