@@ -105,6 +105,7 @@
 
     try { localStorage.setItem(LANG_KEY, next); } catch (e) {}
     refreshWalletLabels();
+    rerenderScanReportForLang();
     if (whatsOnCache && whatsOnCache.length) renderWhatsOn(whatsOnCache);
   }
 
@@ -982,6 +983,19 @@
     });
   }
 
+  var lastScanReport = null;
+  function rerenderScanReportForLang() {
+    var root = document.getElementById("scanner-report");
+    if (!lastScanReport || !root || root.hidden) return;
+    var active = root.querySelector("[data-tab][aria-selected='true']");
+    var tab = active ? active.getAttribute("data-tab") : null;
+    renderReport(lastScanReport);
+    if (tab && tab !== "transfers") {
+      var btn = root.querySelector('[data-tab="' + tab + '"]');
+      if (btn) btn.click();
+    }
+  }
+
   var scanTimer = null;
   var scanStartedAt = 0;
 
@@ -995,9 +1009,9 @@
       label.textContent = t("扫描中", "Scanning");
     } else {
       label.setAttribute("data-i18n", "");
-      label.setAttribute("data-zh", "扫描");
-      label.setAttribute("data-en", "Scan");
-      label.textContent = t("扫描", "Scan");
+      label.setAttribute("data-zh", "查询");
+      label.setAttribute("data-en", "Look up");
+      label.textContent = t("查询", "Look up");
     }
   }
 
@@ -1069,6 +1083,7 @@
     try {
       var data = await callTool("analyze_ens", input);
       hideScanStatus();
+      lastScanReport = data;
       renderReport(data);
     } catch (err) {
       hideScanStatus();
@@ -1565,12 +1580,61 @@
     });
   }
 
+  /* ENS lookup module (preview 20261230a): lazy-loaded on first scanner interaction.
+     The form runs the public on-chain lookup; the deep scan runs from the 「身份扫描」 tab. */
+  var ensLookupPromise = null;
+  function loadEnsLookup() {
+    if (window.OAOEnsLookup) return Promise.resolve(window.OAOEnsLookup);
+    if (ensLookupPromise) return ensLookupPromise;
+    ensLookupPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = "./js/ens-lookup.js?v=20261230a";
+      s.defer = true;
+      s.onload = function () { resolve(window.OAOEnsLookup); };
+      s.onerror = function () { ensLookupPromise = null; reject(new Error("lookup module failed")); };
+      document.head.appendChild(s);
+    });
+    return ensLookupPromise;
+  }
+  function requestLookup(value) {
+    window.OAO.pendingLookup = { value: value };
+    loadEnsLookup().then(function (mod) {
+      if (mod && window.OAO.pendingLookup) {
+        var p = window.OAO.pendingLookup;
+        window.OAO.pendingLookup = null;
+        mod.lookup(p.value, p.opts || {});
+      }
+    }).catch(function () {
+      var err = document.getElementById("ens-lookup-error");
+      if (err) {
+        err.hidden = false;
+        err.innerHTML = '<p class="scanner-error__msg">' + escapeHtml(t("查询模块加载失败，请刷新页面重试。", "Could not load the lookup module. Please refresh and try again.")) + "</p>";
+      }
+    });
+  }
   var form = document.getElementById("scanner-form");
   if (form) {
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var input = document.getElementById("scanner-input");
-      runScan(input ? input.value : "");
+      var value = input ? input.value : "";
+      if (window.OAOEnsLookup) window.OAOEnsLookup.lookup(value);
+      else requestLookup(value);
+    });
+    var scannerSection = document.getElementById("scanner");
+    var warm = function () { loadEnsLookup().catch(function () {}); };
+    if (scannerSection) {
+      scannerSection.addEventListener("focusin", warm, { once: true });
+      scannerSection.addEventListener("pointerenter", warm, { once: true });
+      scannerSection.addEventListener("touchstart", warm, { once: true, passive: true });
+    }
+    var deepHost = document.getElementById("ens-panel-scan");
+    if (deepHost) deepHost.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest && e.target.closest("#ens-deep-scan");
+      if (!b || window.OAOEnsLookup) return;
+      var input = document.getElementById("scanner-input");
+      var v = (input && input.value.trim()) || "";
+      if (v) runScan(v);
     });
   }
 
@@ -1595,6 +1659,8 @@
     MCP_ENDPOINT: MCP_ENDPOINT,
     WALLETCONNECT_PROJECT_ID: WALLETCONNECT_PROJECT_ID,
     WALLET_CATALOG: WALLET_CATALOG,
+    runDeepScan: runScan,
+    pendingLookup: null,
   };
 })();
 
